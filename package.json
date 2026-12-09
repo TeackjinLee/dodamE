@@ -1,0 +1,39 @@
+{
+  "name": "dodami",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "도담이: 회의를 실시간 도식으로 보여 주고 방향성을 되묻는 회의용 웹",
+  "scripts": {
+    "dev": "concurrently -k -n server,web -c cyan,magenta \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "tsx watch server/index.ts",
+    "dev:web": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "^0.7.21",
+    "@astryxdesign/theme-neutral": "^0.7.21",
+    "@dagrejs/dagre": "^1.1.4",
+    "@heroicons/react": "^2.2.0",
+    "@xyflow/react": "^12.8.0",
+    "express": "^5.1.0",
+    "html-to-image": "^1.11.13",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "overrides": {
+    "rollup": "npm:@rollup/wasm-node@^4"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "concurrently": "^9.2.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0"
+  }
+}

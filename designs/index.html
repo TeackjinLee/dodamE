@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>도담이 화면 시안 5종 (Codex 생성)</title>
+<style>
+  body { font-family: "Pretendard", "Malgun Gothic", system-ui, sans-serif; margin: 0; background: #f8fafc; color: #0f172a; }
+  header { padding: 28px 40px 8px; }
+  h1 { margin: 0 0 6px; font-size: 26px; }
+  header p { margin: 0; color: #64748b; }
+  main { padding: 16px 40px 48px; display: grid; gap: 28px; }
+  section { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; }
+  section.pick { border: 2px solid #059669; box-shadow: 0 8px 28px #05966922; }
+  section img { width: 100%; display: block; border-bottom: 1px solid #e2e8f0; cursor: zoom-in; }
+  .body { padding: 16px 22px 20px; display: grid; grid-template-columns: 1.3fr 1fr; gap: 24px; }
+  h2 { margin: 0 0 8px; font-size: 19px; display: flex; gap: 8px; align-items: center; }
+  .tag { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #ecfdf5; color: #065f46; }
+  ul { margin: 0; padding-left: 18px; line-height: 1.7; }
+  .pros li::marker { content: "＋ "; color: #059669; }
+  .cons li::marker { content: "－ "; color: #dc2626; }
+  .kit { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 20px 24px; line-height: 1.7; }
+  .kit h2 { margin-bottom: 4px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: 14px; }
+  th, td { border-bottom: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; }
+  dialog { padding: 0; border: none; max-width: 96vw; background: transparent; }
+  dialog img { max-width: 96vw; max-height: 94vh; border-radius: 8px; }
+  dialog::backdrop { background: #0f172acc; }
+</style>
+</head>
+<body>
+<header>
+  <h1>도담이 화면 시안 5종</h1>
+  <p>Codex(이미지 생성)에 지금 화면 캡처와 불편한 점 5가지(작은 노드 글자·엉킨 선, 좁은 목업, 넘치는 제안 칩, 몰린 상단 바, 약한 화자 구분)를 주고 방향만 달리해 뽑은 시안입니다. 이미지를 누르면 크게 보입니다.</p>
+</header>
+<main>
+
+<section>
+  <img src="draft1-minimal.png" alt="시안 1">
+  <div class="body">
+    <div><h2>시안 1 · 미니멀 화이트 2단</h2>
+      왼쪽 60%에 브라우저 프레임 안 큰 목업, 오른쪽 40%에 핵심 노드 도식과 자막. 회색 톤에 결정 노드만 초록.</div>
+    <div><ul class="pros"><li>목업이 가장 실제 웹페이지처럼 보임</li><li>정보 위계가 깔끔함</li></ul>
+      <ul class="cons"><li>도식이 '전체 32개 보기'로 숨어서 회의 흐름이 덜 보임</li></ul></div>
+  </div>
+</section>
+
+<section>
+  <img src="draft2-dark-tabs.png" alt="시안 2">
+  <div class="body">
+    <div><h2>시안 2 · 다크 탭 전환</h2>
+      [도식 | 목업 | 자막 | 결론] 탭으로 큰 캔버스 하나를 전환. 목업 탭에서는 화면 거의 전체가 목업, 오른쪽에 접히는 자막.</div>
+    <div><ul class="pros"><li>목업이 제일 큼 + '전체 화면' 버튼</li><li>하단 방향성 알림 띠가 눈에 잘 띔</li></ul>
+      <ul class="cons"><li>도식과 목업을 동시에 못 봄(탭 이동 필요)</li><li>밝은 회의실 화면 공유에는 다크가 어두울 수 있음</li></ul></div>
+  </div>
+</section>
+
+<section>
+  <img src="draft3-presentation.png" alt="시안 3">
+  <div class="body">
+    <div><h2>시안 3 · 회의실 발표 모드</h2>
+      큰 글씨, 데스크톱·모바일 목업 나란히, 오른쪽 위 도식 요약 카드, 하단 전체 폭 자막(화자 아바타·색). 방향성 점검은 상단 금색 배너.</div>
+    <div><ul class="pros"><li>TV·프로젝터로 띄울 때 가장 잘 읽힘</li><li>모바일 목업을 같이 봄</li></ul>
+      <ul class="cons"><li>도식은 6칸 요약이라 세부 노드는 따로 열어야 함</li><li>개인 노트북 작업 화면으로는 정보가 적음</li></ul></div>
+  </div>
+</section>
+
+<section class="pick">
+  <img src="draft4-kanban.png" alt="시안 4">
+  <div class="body">
+    <div><h2>시안 4 · 안건별 칸반 + 목업 시트 <span class="tag">✳ Claude 추천</span></h2>
+      도식을 선 그래프 대신 안건별 3열 칸반 카드(카드 색·아이콘 = 노드 종류, '외 5개 보기'로 접기)로 바꾸고, 목업은 오른쪽 45% 시트. 제안은 '도담이 제안' 카드 묶음.</div>
+    <div><ul class="pros"><li>지금 가장 큰 불편인 "선이 엉켜 못 읽음"을 구조로 해결</li><li>도식·자막·목업을 한 화면에서 동시에 봄</li><li>shadcn/ui 스타일이라 기성 컴포넌트로 거의 그대로 구현 가능</li></ul>
+      <ul class="cons"><li>근거→주장 같은 연결선은 카드 안 '연결' 표시로 대신해야 함 → 기존 그래프 보기는 토글로 남김</li></ul></div>
+  </div>
+</section>
+
+<section>
+  <img src="draft5-pastel.png" alt="시안 5">
+  <div class="body">
+    <div><h2>시안 5 · 파스텔 3단 (반려동물 친화)</h2>
+      왼쪽 아이콘 내비 + 말풍선 자막, 가운데 큰 둥근 노드 도식(결정 크게 강조), 오른쪽 40% 목업에 데스크톱/휴대폰 전환.</div>
+    <div><ul class="pros"><li>노드 글자가 크고 친근함</li><li>목업 기기 전환 버튼이 유용</li></ul>
+      <ul class="cons"><li>3단이라 각 칸이 좁아짐, 노드가 많아지면 다시 빽빽해짐</li><li>업무용으로는 톤이 가벼울 수 있음</li></ul></div>
+  </div>
+</section>
+
+<div class="kit">
+  <h2>가져다 쓸 기성 디자인 (✳ Claude 조사)</h2>
+  <table>
+    <tr><th>후보</th><th>무엇</th><th>도담이에 맞는 점</th><th>확인한 것</th></tr>
+    <tr><td><b>shadcn/ui + Tailwind CSS 4</b> (추천)</td><td>복사해서 쓰는 React 컴포넌트 모음(Card, Tabs, Sheet, Badge, Switch, Progress, Resizable)</td><td>시안 1·4의 카드·탭·시트를 그대로 조립. 코드가 프로젝트 안에 들어와 마음대로 고칠 수 있음</td><td>이 PC에서 Tailwind 네이티브 모듈(oxide, lightningcss)이 정상 로드됨 (rollup 때처럼 막히지 않음)</td></tr>
+    <tr><td><b>React Flow UI</b> (함께 사용)</td><td>React Flow 공식 노드 컴포넌트 모음(BaseNode, NodeHeader 등), shadcn CLI로 설치</td><td>지금 쓰는 @xyflow/react 그대로, 노드만 큰 글씨 카드형으로 교체 — 그래프 보기 토글용</td><td>2025년 7월 shadcn Card 구조로 개편됨</td></tr>
+    <tr><td>Mantine</td><td>설치형 종합 컴포넌트 라이브러리(AppShell 등)</td><td>설정이 쉬움</td><td>최신 v9는 React 19.2 이상 필요, 스타일을 깊게 바꾸기는 shadcn보다 번거로움</td></tr>
+  </table>
+  <p style="margin:12px 0 0;color:#64748b">출처: <a href="https://reactflow.dev/ui">reactflow.dev/ui</a>, <a href="https://reactflow.dev/learn/tutorials/getting-started-with-react-flow-components">React Flow 컴포넌트 시작하기</a>, <a href="https://mantine.dev/core/app-shell">Mantine AppShell</a></p>
+</div>
+
+</main>
+<dialog id="zoom" onclick="this.close()"><img alt=""></dialog>
+<script>
+  const dlg = document.getElementById('zoom');
+  document.querySelectorAll('section img').forEach((img) => img.addEventListener('click', () => { dlg.querySelector('img').src = img.src; dlg.showModal(); }));
+</script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+/* 앱 공통. 화면 부품은 모두 Astryx 컴포넌트가 그린다.
+   button·input·textarea·select 같은 태그 전체에 거는 규칙은 두지 않는다:
+   Astryx 입력칸 안쪽의 진짜 <input> 에도 걸려 테두리가 이중으로 보이는 문제가 있었다.
+   색·간격은 Astryx 토큰(var(--color-*), var(--spacing-*))만 쓴다. */
+
+html, body, #root { margin: 0; height: 100%; }
+body {
+  font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  background: var(--color-background-body);
+  color: var(--color-text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box; }
+
+/* ───── 시작 화면 ───── */
+.start {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: var(--spacing-8) var(--spacing-4);
+  background: radial-gradient(ellipse at top, var(--color-background-green), var(--color-background-body) 60%);
+}
+.grow { flex: 1 1 320px; min-width: 0; }
+.start-two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-4); }
+@media (max-width: 640px) { .start-two { grid-template-columns: 1fr; } }
+
+/* ───── 그래프 보기: React Flow 노드 ───── */
+.react-flow { --xy-background-color: var(--color-background-surface); }
+.kind-agenda { --k: var(--color-border-purple); --k-bg: var(--color-background-purple); --k-text: var(--color-text-purple); }
+.kind-claim { --k: var(--color-border-blue); --k-bg: var(--color-background-blue); --k-text: var(--color-text-blue); }
+.kind-evidence { --k: var(--color-border-teal); --k-bg: var(--color-background-teal); --k-text: var(--color-text-teal); }
+.kind-question { --k: var(--color-border-orange); --k-bg: var(--color-background-orange); --k-text: var(--color-text-orange); }
+.kind-decision { --k: var(--color-border-green); --k-bg: var(--color-background-green); --k-text: var(--color-text-green); }
+.kind-action { --k: var(--color-border-pink); --k-bg: var(--color-background-pink); --k-text: var(--color-text-pink); }
+
+.mnode {
+  width: 230px;
+  background: var(--color-background-card);
+  border: 1px solid var(--color-border);
+  border-left: 5px solid var(--k);
+  border-radius: var(--radius-container);
+  box-shadow: var(--shadow-low);
+  animation: node-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+.mnode.kind-agenda { width: 250px; background: var(--k-bg); }
+.mnode.kind-decision { background: var(--k-bg); }
+.mnode.selected { box-shadow: 0 0 0 3px var(--k); }
+.mnode-inner { padding: var(--spacing-2) var(--spacing-3) var(--spacing-3); animation: node-flash 1.2s ease; border-radius: var(--radius-inner); }
+.mnode-head { display: flex; align-items: center; gap: var(--spacing-1); margin-bottom: var(--spacing-1); }
+.mnode-badge { font-size: 11px; font-weight: 700; color: var(--k-text); background: var(--k-bg); padding: 1px var(--spacing-1-5); border-radius: var(--radius-element); }
+.mnode-host { font-size: 11px; color: var(--color-text-secondary); }
+.mnode-ev-btn { margin-left: auto; border: none; background: transparent; color: var(--color-text-secondary); cursor: pointer; font-size: 16px; line-height: 1; padding: 0 4px; border-radius: var(--radius-element); }
+.mnode-ev-btn:hover { background: var(--color-background-muted); color: var(--color-text-primary); }
+.mnode-label { font-size: 15px; font-weight: 600; line-height: 1.35; word-break: keep-all; }
+.mnode.kind-agenda .mnode-label { font-size: 16px; }
+.mnode-detail { font-size: 12px; color: var(--color-text-secondary); margin-top: var(--spacing-1); line-height: 1.35; }
+.mnode .react-flow__handle { width: 6px; height: 6px; background: var(--k); border: none; opacity: 0.5; }
+@keyframes node-in { from { opacity: 0; transform: scale(0.6) translateY(-12px); } to { opacity: 1; transform: none; } }
+@keyframes node-flash { 0% { background: var(--k-bg); } 100% { background: transparent; } }
+
+/* 그래프가 비어 있을 때 안내 */
+.empty-hint {
+  background: var(--color-background-popover);
+  color: var(--color-text-secondary);
+  padding: var(--spacing-2) var(--spacing-4);
+  border-radius: var(--radius-container);
+  box-shadow: var(--shadow-low);
+  margin-top: var(--spacing-12) !important;
+}

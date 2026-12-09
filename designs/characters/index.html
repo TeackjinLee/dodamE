@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<title>도담이 캐릭터 시안 5종</title>
+<style>
+  body { margin: 0; font-family: 'Pretendard', 'Malgun Gothic', system-ui, sans-serif; background: #f6f7f9; color: #0f172a; }
+  header { padding: 28px 40px 8px; }
+  h1 { margin: 0 0 6px; font-size: 26px; }
+  header p { margin: 0; color: #64748b; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 24px; padding: 24px 40px 48px; }
+  figure { margin: 0; background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; }
+  img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; cursor: zoom-in; }
+  figcaption { padding: 16px 20px 20px; border-top: 1px solid #f1f5f9; }
+  figcaption b { font-size: 18px; }
+  figcaption .tag { display: inline-block; margin-left: 8px; font-size: 12px; color: #15803d; background: #f0fdf4; border-radius: 999px; padding: 2px 10px; vertical-align: middle; }
+  figcaption p { margin: 6px 0 0; color: #475569; line-height: 1.55; }
+  .avatars { display: flex; gap: 10px; align-items: center; margin-top: 10px; color: #94a3b8; font-size: 12px; }
+  .avatars span { width: 32px; height: 32px; border-radius: 50%; background-size: 210%; background-position: 50% 30%; border: 1px solid #e2e8f0; }
+  .zoom { position: fixed; inset: 0; background: #0f172acc; display: none; align-items: center; justify-content: center; }
+  .zoom.on { display: flex; }
+  .zoom img { width: auto; height: 92vh; aspect-ratio: 1; border-radius: 12px; cursor: zoom-out; }
+</style>
+</head>
+<body>
+<header>
+  <h1>도담이 캐릭터 시안 5종</h1>
+  <p>Codex 이미지 생성. 큰 그림 = 전신, 오른쪽 아래 = 표정 3개(듣는 중 · 생각 중 · "결론 정리했어요!"). 그림을 누르면 크게 보입니다. 아래 동그라미는 32px 아바타로 줄였을 때의 느낌입니다.</p>
+</header>
+<div class="grid">
+  <figure><img src="char1-sprout-fairy.png" alt="시안 1" /><figcaption><b>1. 새싹 요정</b><span class="tag">플랫 · 파스텔</span><p>머리에 떡잎 두 장이 난 말랑한 콩 모양. 지금 로고(새싹)와 가장 바로 이어지고, 작게 줄여도 실루엣이 또렷합니다.</p><div class="avatars"><span style="background-image:url(char1-sprout-fairy.png)"></span>32px 아바타</div></figcaption></figure>
+  <figure><img src="char2-squirrel.png" alt="시안 2" /><figcaption><b>2. 메모하는 다람쥐</b><span class="tag">외곽선 2D</span><p>새싹 머리핀에 메모장과 연필. "받아 적고 정리한다"는 역할이 가장 잘 드러나고, 갈색이라 초록 UI 안에서 눈에 띕니다.</p><div class="avatars"><span style="background-image:url(char2-squirrel.png)"></span>32px 아바타</div></figcaption></figure>
+  <figure><img src="char3-bubble.png" alt="시안 3" /><figcaption><b>3. 말풍선 정령</b><span class="tag">미니멀 · 굵은 선</span><p>몸 자체가 말풍선이라 "회의 대화"와 바로 연결됩니다. 가장 단순해서 아이콘·로딩·알림에 쓰기 좋습니다.</p><div class="avatars"><span style="background-image:url(char3-bubble.png)"></span>32px 아바타</div></figcaption></figure>
+  <figure><img src="char4-robot.png" alt="시안 4" /><figcaption><b>4. 새싹 로봇</b><span class="tag">3D 클레이</span><p>화분 몸통의 비서 로봇. 화면 얼굴의 눈만 바뀌어 "AI 도우미" 느낌이 가장 강하고 고급스럽습니다. 평면 UI와는 질감이 다릅니다.</p><div class="avatars"><span style="background-image:url(char4-robot.png)"></span>32px 아바타</div></figcaption></figure>
+  <figure><img src="char5-owl.png" alt="시안 5" /><figcaption><b>5. 도토리 부엉이</b><span class="tag">그림책 수채</span><p>도토리 모자에 새싹. 큰 눈으로 경청하는 부엉이라 "지혜롭게 되묻는" 성격이 잘 살고, 가장 따뜻한 인상입니다.</p><div class="avatars"><span style="background-image:url(char5-owl.png)"></span>32px 아바타</div></figcaption></figure>
+</div>
+<div class="zoom" onclick="this.classList.remove('on')"><img alt="" /></div>
+<script>
+  const z = document.querySelector('.zoom');
+  document.querySelectorAll('figure img').forEach((i) => i.onclick = () => { z.querySelector('img').src = i.src; z.classList.add('on'); });
+</script>
+</body>
+</html>
