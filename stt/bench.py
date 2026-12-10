@@ -149,7 +149,7 @@ def run_whisper(name: str, audio: np.ndarray, segments, args) -> dict:
         text = clip_repeats(" ".join(p.text for p in parts))
         decode_ms.append((time.monotonic() - t0) * 1000)
         text = strip_overlap(previous, text)
-        if is_junk(text):
+        if is_junk(text, args.prompt):
             continue
         previous = text
         texts.append(text)

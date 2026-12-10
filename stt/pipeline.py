@@ -41,11 +41,19 @@ def normalize_text(text: str) -> str:
     return re.sub(r"\s+", " ", text or "").strip()
 
 
-def is_junk(text: str) -> bool:
-    """내용이 없는 자막인지. 기호만 있거나 Whisper 헛소리거나 같은 조각이 계속 반복되면 버린다."""
+def is_junk(text: str, prompt: str = "") -> bool:
+    """내용이 없는 자막인지. 기호만 있거나 Whisper 헛소리거나 같은 조각이 계속 반복되면 버린다.
+
+    prompt 를 주면 Whisper 가 initial_prompt 를 그대로 돌려주는 것도 버린다.
+    무언에 가까운 구간에서 "한국어 회의 녹추입니다." 가 자막으로 나온 사례가 실제로 있었다.
+    """
     t = normalize_text(text)
     if not t:
         return True
+    if prompt:
+        squash = lambda x: re.sub(r"[\s.,!?~…·]", "", x)
+        if squash(t) and squash(t) == squash(normalize_text(prompt)):
+            return True
     if not re.search(r"[0-9A-Za-z가-힣ㄱ-ㆎ]", t):
         return True
     squashed = re.sub(r"[\s.,!?~…·]", "", t)

@@ -248,7 +248,7 @@ class Session:
         async with GPU_LOCK:
             text, decode_ms = await asyncio.to_thread(self._transcribe, audio, 5)
         text = strip_overlap(self.prev_text, text)
-        if is_junk(text):
+        if is_junk(text, self.prompt):
             return
         seg_id = self.next_id
         self.next_id += 1

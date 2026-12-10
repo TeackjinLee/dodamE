@@ -56,6 +56,10 @@ check("정상 문장은 그대로", clip_repeats("상품 목록은 다음 주 �
 check("한글자막 창작자 헛소리", is_junk("한글자막 by 한효정"), True)
 check("자막 글자가 들어간 정상 발언", is_junk("자막 비용은 다시 보고하죠"), False)
 
+check("initial_prompt 메아리", is_junk("한국어 회의 녹추입니다.", "한국어 회의 녹추입니다."), True)
+check("prompt 없으면 걸러내지 않는다", is_junk("한국어 회의 녹추입니다."), False)
+check("prompt 일부만 거칠면 살린다", is_junk("회의 녹추는 나중에 봅시다", "한국어 회의 녹추입니다."), False)
+
 # 중복 제거
 check("겹치는 꼬리 제거", strip_overlap("오늘은 릴리스 일정을 정합니다", "일정을 정합니다 그리고 가격도"), "그리고 가격도")
 check("겹치지 않으면 그대로", strip_overlap("가격을 정합니다", "배송은 내일부터"), "배송은 내일부터")

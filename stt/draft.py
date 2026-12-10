@@ -139,7 +139,7 @@ def make_draft(args) -> int:
             hotwords=hotwords,
         )
         text = strip_overlap(previous, clip_repeats(" ".join(x.text for x in parts)))
-        if is_junk(text):
+        if is_junk(text, args.prompt):
             continue
         previous = text
         rows.append((begin / SAMPLE_RATE, finish / SAMPLE_RATE, text))
