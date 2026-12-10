@@ -6,7 +6,7 @@
 //   revision 이미 확정한 발언의 화자·글자가 뒤늦게 바뀜
 // WhisperLiveKit 경로(src/lib/whisper.ts)와 달리 서버가 발언 단위로 보내 주므로 글자 수를 세지 않는다.
 
-import type { MeetingInfo, SttEvent, SttStatus } from '../../shared/types';
+import type { EnrolledVoice, MeetingInfo, SttEvent, SttStatus } from '../../shared/types';
 import type { SpeechCallbacks, SpeechSource } from './speech';
 
 const WORKLET = `
@@ -35,6 +35,8 @@ export interface SttSourceOptions {
   meeting?: MeetingInfo;
   /** 회의별 전문 용어 힌트 (제품 이름, 화면 이름 등) */
   terms?: string[];
+  /** 회의 전 마이크 테스트에서 등록해 둔 목소리 [{name, embedding}] */
+  enrolled?: EnrolledVoice[];
   language?: string;
   /** 측정값(지연·GPU 메모리)이 올 때 알려 준다. 화면 아래 상태 줄에 쓴다. */
   onMetrics?: (m: { audioSec: number; latencyMsMedian: number | null; decodeMsMedian: number | null; gpu?: SttStatus['gpu'] }) => void;
@@ -95,6 +97,8 @@ export class SttSource implements SpeechSource {
           goal: this.opts.meeting?.goal,
           agenda: this.opts.meeting?.agenda,
           participants: this.opts.meeting?.participants,
+          // 회의 전 마이크 테스트에서 등록해 둔 목소리. 서버가 발언마다 이 중 누구인지 찾아 speakerName 으로 돌려준다.
+          enrolled: this.opts.enrolled ?? [],
         }),
       );
       this.node!.port.onmessage = (e) => {
@@ -133,10 +137,11 @@ export class SttSource implements SpeechSource {
         this.cb.onInterim('');
         if (this.emitted.has(m.id)) break;
         this.emitted.add(m.id);
-        this.cb.onFinal(m.text, undefined, speakerLabel(m.speakerId), { sttId: m.id, startMs: m.startMs, endMs: m.endMs });
+        // speakerName: 회의 전에 등록해 둔 목소리와 맞은 경우 서버가 붙여 준다. 없으면 화자 번호만.
+        this.cb.onFinal(m.text, m.speakerName ?? undefined, speakerLabel(m.speakerId), { sttId: m.id, startMs: m.startMs, endMs: m.endMs });
         break;
       case 'revision':
-        this.cb.onRevise?.(m.id, { voice: m.speakerId === undefined ? undefined : speakerLabel(m.speakerId), text: m.text });
+        this.cb.onRevise?.(m.id, { voice: m.speakerId === undefined ? undefined : speakerLabel(m.speakerId), text: m.text, speaker: m.speakerName ?? undefined });
         break;
       case 'metrics':
         this.opts.onMetrics?.(m);

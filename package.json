@@ -13,7 +13,8 @@
     "test:whisper": "node scripts/whisper-smoke.mjs",
     "test:stt": "node scripts/stt-smoke.mjs",
     "test:stt-bench": "node scripts/stt-bench.mjs",
-    "test:refine": "node --import tsx --test server/refine.test.ts"
+    "test:refine": "node --import tsx --test server/refine.test.ts",
+    "stt:draft": "node scripts/stt-draft.mjs"
   },
   "dependencies": {
     "@astryxdesign/core": "^0.7.21",

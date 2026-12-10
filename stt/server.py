@@ -8,17 +8,22 @@
 
 프로토콜(JSON 텍스트 + 바이너리 PCM):
     클라이언트 → 서버
-        {"type":"config","language":"ko","hotwords":["도담이"],"prompt":"..."}   첫 메시지(생략 가능)
+        {"type":"config","language":"ko","hotwords":["도담이"],"prompt":"...",
+         "enrolled":[{"name":"지은","embedding":[...]}]}                        첫 메시지(생략 가능)
         <바이너리>   16kHz 모노 s16le PCM
         <빈 바이너리>  말이 끝났다는 신호. 서버가 남은 구간을 확정하고 ready_to_stop 을 보낸다.
     서버 → 클라이언트
         {"type":"ready", ...상태}
         {"type":"partial","id":12,"startMs":...,"endMs":...,"text":"..."}
-        {"type":"final","id":12,"startMs":...,"endMs":...,"text":"...","speakerId":1,"latencyMs":...}
-        {"type":"revision","id":12,"speakerId":2}            뒤늦게 화자가 바뀜
+        {"type":"final","id":12,...,"speakerId":1,"speakerName":"지은","latencyMs":...}
+        {"type":"revision","id":12,"speakerId":2,"speakerName":"민수"}   뒤늦게 화자·이름이 바뀜
+            speakerName 은 회의 전에 등록해 둔 목소리와 맞은 경우에만 들어간다(없으면 null).
         {"type":"metrics", ...}                              VRAM·지연 측정값
         {"type":"error","message":"..."}
         {"type":"ready_to_stop"}
+    화자 사전 등록(회의 전 마이크 테스트)
+        클라이언트 → {"type":"enroll_request","speakerId":1,"name":"지은"}
+        서버     → {"type":"enrolled","speakerId":1,"name":"지은","embedding":[...],"samples":3,"seconds":7.2}
 """
 
 from __future__ import annotations
@@ -33,6 +38,7 @@ import time
 import numpy as np
 
 import models as model_lib
+import enroll as enroll_lib
 from pipeline import SAMPLE_RATE, VAD_FRAME, OpenSegment, VadSplitter, clip_repeats, is_junk, normalize_text, pcm16_to_float32, pick_speaker, strip_overlap
 
 log = logging.getLogger("dodami.stt")
@@ -63,6 +69,13 @@ def load_models(args) -> model_lib.Loaded:
     loaded.diar, loaded.diar_name, loaded.diar_label, loaded.diar_kind = diar, diar_name, diar_label, diar_kind
     loaded.warnings += diar_warnings
     loaded.load_ms["diarization"] = round((time.monotonic() - started) * 1000)
+
+    # 성문 모델: 회의 전에 등록해 둔 사람을 발언마다 찾는 데 쓴다. 없어도 자막·화자 번호는 그대로 나온다.
+    started = time.monotonic()
+    embedder, embedder_name, embedder_label, embedder_warnings = model_lib.load_embedder(getattr(args, "embedder", "auto"))
+    loaded.embedder, loaded.embedder_name, loaded.embedder_label = embedder, embedder_name, embedder_label
+    loaded.warnings += embedder_warnings
+    loaded.load_ms["embedder"] = round((time.monotonic() - started) * 1000)
     return loaded
 
 
@@ -86,6 +99,9 @@ def status_payload() -> dict:
                 "computeType": loaded.compute_type,
                 "diarization": loaded.diar_name,
                 "diarizationLabel": loaded.diar_label,
+                "embedder": loaded.embedder_name,
+                "embedderLabel": loaded.embedder_label,
+                "canEnroll": loaded.embedder is not None,
                 "warnings": loaded.warnings,
                 "loadMs": loaded.load_ms,
             }
@@ -117,6 +133,9 @@ class Session:
         self.closed = False
         self.decode_ms: list[int] = []
         self.lag_ms: list[int] = []
+        # 화자 사전 등록: 회의 전에 받아 둔 [{name, embedding}] 과, 화자 번호마다 누구인지 모은 표.
+        self.enrolled: list[dict] = []
+        self.name_votes = enroll_lib.NameVotes()
 
     # 설정 ------------------------------------------------------------------
     def configure(self, cfg: dict):
@@ -126,6 +145,10 @@ class Session:
         if terms:
             # faster-whisper 의 hotwords 는 공백으로 이어 붙인 한 줄이다.
             self.hotwords = " ".join(dict.fromkeys(terms))[:400]
+        if "enrolled" in cfg:
+            self.enrolled = enroll_lib.clean_enrolled(cfg.get("enrolled"))
+            if self.enrolled and self.loaded.embedder is None:
+                log.warning("성문 모델이 없어 사전 등록 %d 명을 쓰지 못합니다.", len(self.enrolled))
         if cfg.get("prompt"):
             self.prompt = str(cfg["prompt"])[:800]
         elif terms:
@@ -239,8 +262,11 @@ class Session:
         }
         self.finals.append(record)
         self.decode_ms.append(decode_ms)
+        # 사전 등록한 사람 중 누구인지 성문으로 찾는다. 화자 번호와는 따로 구한다.
+        await self.identify(record)
         # 화자 구분: 최근 구간을 다시 보고 번호를 매긴다. 번호가 바뀐 앞 발언은 revision 으로 고친다.
         revisions = await self.rediarize()
+        name_changes = self.recount_names()
         lag = round((time.monotonic() - self.started_wall - record["end"]) * 1000)
         self.lag_ms.append(max(lag, 0))
         await self.send(
@@ -251,13 +277,56 @@ class Session:
                 "endMs": round(record["end"] * 1000),
                 "text": text,
                 "speakerId": record["speakerId"],
+                "speakerName": record.get("sentName"),
                 "decodeMs": decode_ms,
                 "latencyMs": max(lag, 0),
             }
         )
+        # 번호가 바뀐 것과 이름이 바뀐 것을 발언별로 묶어 한 번만 보낸다.
+        updates: dict[int, dict] = {}
         for rev in revisions:
-            if rev["id"] != seg_id:
-                await self.send({"type": "revision", "id": rev["id"], "speakerId": rev["speakerId"]})
+            updates.setdefault(rev["id"], {"id": rev["id"]})["speakerId"] = rev["speakerId"]
+        for change in name_changes:
+            updates.setdefault(change["id"], {"id": change["id"]})["speakerName"] = change["speakerName"]
+        for rid, payload in sorted(updates.items()):
+            if rid != seg_id:
+                await self.send({"type": "revision", **payload})
+
+    async def identify(self, record: dict):
+        """이 발언이 회의 전에 등록해 둔 누구인지 성문으로 찾아 record['enrolledName'] 에 적는다.
+
+        짧은 발언은 특징이 흔들려서 건너뛴다. 그런 발언은 화자 번호의 표(recount_names)로 이름이 채워진다.
+        """
+        record["enrolledName"] = None
+        if not self.enrolled or self.loaded.embedder is None:
+            return
+        audio = self.audio[int(record["start"] * SAMPLE_RATE) : int(record["end"] * SAMPLE_RATE)]
+        if audio.size < enroll_lib.MIN_AUDIO_SEC * SAMPLE_RATE:
+            return
+        async with GPU_LOCK:
+            vector = await asyncio.to_thread(model_lib.embed, self.loaded.embedder, audio, SAMPLE_RATE)
+        match = enroll_lib.best_match(vector, self.enrolled)
+        record["enrolledName"] = match.name
+        if match.name:
+            record["enrolledScore"] = round(match.score, 3)
+
+    def recount_names(self) -> list[dict]:
+        """화자 번호마다 누구인지 다시 센다. 지난번에 보낸 이름과 달라진 발언 목록을 돌려준다.
+
+        번호가 바뀌면 이름도 따라 바뀌어야 하므로 매번 처음부터 센다(발언 수가 많지 않아 싸다).
+        """
+        votes = enroll_lib.NameVotes()
+        for item in self.finals:
+            votes.add(item.get("speakerId"), item.get("enrolledName"), item["end"] - item["start"])
+        self.name_votes = votes
+        changed: list[dict] = []
+        for item in self.finals:
+            # 번호 전체의 표를 먼저 믿는다. 짧은 발언 하나가 잘못 맞아도 이름이 흔들리지 않는다.
+            name = votes.name_of(item.get("speakerId")) or item.get("enrolledName")
+            if item.get("sentName") != name:
+                item["sentName"] = name
+                changed.append({"id": item["id"], "speakerName": name})
+        return changed
 
     async def rediarize(self) -> list[dict]:
         """최근 DIAR_WINDOW 초를 다시 화자 구분해 확정 발언의 speakerId 를 갱신한다.
@@ -324,6 +393,42 @@ class Session:
                 changed.append({"id": record["id"], "speakerId": speaker})
         return changed
 
+    async def enroll_request(self, cfg: dict):
+        """회의 전 마이크 테스트: 고른 화자 번호의 목소리 특징을 뽑아 돌려준다.
+
+        그 번호로 확정된 발언들의 특징을 평균 내므로, 여러 번 말할수록 안정된다.
+        브라우저는 받은 값을 회의 시작 때 config.enrolled 로 다시 보내 준다.
+        """
+        speaker_id = cfg.get("speakerId")
+        name = str(cfg.get("name") or "").strip()
+        reply = {"type": "enrolled", "speakerId": speaker_id, "name": name, "embedding": None, "samples": 0, "seconds": 0.0}
+        if self.loaded.embedder is None:
+            reply["message"] = "성문 모델이 없어 목소리를 등록할 수 없습니다."
+            await self.send(reply)
+            return
+        vectors = []
+        used = 0.0
+        for record in self.finals:
+            if speaker_id is not None and record.get("speakerId") != speaker_id:
+                continue
+            audio = self.audio[int(record["start"] * SAMPLE_RATE) : int(record["end"] * SAMPLE_RATE)]
+            if audio.size < enroll_lib.MIN_AUDIO_SEC * SAMPLE_RATE:
+                continue
+            async with GPU_LOCK:
+                vector = await asyncio.to_thread(model_lib.embed, self.loaded.embedder, audio, SAMPLE_RATE)
+            if vector is not None:
+                vectors.append(vector)
+                used += record["end"] - record["start"]
+        averaged = enroll_lib.average(vectors)
+        if averaged is None:
+            reply["message"] = f"{enroll_lib.MIN_AUDIO_SEC} 초 이상 말한 구간이 없어 등록하지 못했습니다. 조금 더 길게 말해 주세요."
+            await self.send(reply)
+            return
+        reply["embedding"] = [round(float(x), 6) for x in averaged]
+        reply["samples"] = len(vectors)
+        reply["seconds"] = round(used, 1)
+        await self.send(reply)
+
     async def finish(self):
         """끝 신호: 열린 구간을 확정하고 측정값을 보낸다."""
         if self.open is not None:
@@ -379,6 +484,8 @@ async def handler(ws):
                     continue
                 if cfg.get("type") == "config":
                     session.configure(cfg)
+                elif cfg.get("type") == "enroll_request":
+                    await session.enroll_request(cfg)
                 elif cfg.get("type") == "end":
                     await session.finish()
                 elif cfg.get("type") == "ping":
@@ -412,6 +519,7 @@ def parse_args(argv=None):
     p.add_argument("--cpu-threads", type=int, default=0)
     p.add_argument("--language", default=os.environ.get("DODAMI_STT_LANGUAGE", "ko"))
     p.add_argument("--diarization", default=os.environ.get("DODAMI_STT_DIARIZATION", "auto"), help="auto|nemotron|sortformer|pyannote|off")
+    p.add_argument("--embedder", default=os.environ.get("DODAMI_STT_EMBEDDER", "auto"), help="화자 사전 등록용 성문 모델. auto|titanet|ecapa|off")
     return p.parse_args(argv)
 
 

@@ -255,14 +255,17 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
   };
 
   /** 음성 처리 서버가 뒤늦게 고친 화자·글자를 이미 기록한 발언에 맞춰 넣는다. */
-  const reviseSegment = (sttId: number, patch: { voice?: string; text?: string }) => {
+  const reviseSegment = (sttId: number, patch: { voice?: string; text?: string; speaker?: string }) => {
     noteVoice(patch.voice);
     let hit = false;
     transcriptRef.current = transcriptRef.current.map((s) => {
       if (s.sttId !== sttId) return s;
       hit = true;
       const voice = patch.voice ?? s.voice;
-      return { ...s, ...(patch.text ? { text: patch.text } : {}), ...(voice ? { voice, speaker: nameOf(voice) ?? voice } : {}) };
+      const manual = voice ? voiceMapRef.current[voice] : undefined;
+      // onFinal 과 같은 차례: 사람이 직접 연결한 것 > 사전 등록으로 찾은 이름 > 화자 번호
+      const named = manual || patch.speaker || voice;
+      return { ...s, ...(patch.text ? { text: patch.text } : {}), ...(voice ? { voice, speaker: named ?? voice } : named ? { speaker: named } : {}) };
     });
     if (hit) setTranscript(transcriptRef.current);
   };
@@ -863,7 +866,8 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
       id: ++segIdRef.current,
       ts: meta?.startMs !== undefined && input.kind === 'mic' ? meta.startMs : Date.now() - startedAt,
       text,
-      speaker: sp ?? nameOf(voice) ?? speakerRef.current,
+      // 이름을 정하는 차례: 회의 중에 사람이 직접 연결한 것 > 사전 등록으로 서버가 찾은 이름 > 화자 번호
+      speaker: (voice ? voiceMapRef.current[voice] : undefined) || sp || voice || speakerRef.current,
       ...(voice ? { voice } : {}),
       ...(meta?.sttId !== undefined ? { sttId: meta.sttId } : {}),
     };
@@ -1027,7 +1031,7 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
           ? input.engine === 'whisper'
             ? new WhisperSource(cb)
             : input.engine === 'local'
-              ? new SttSource(cb, { meetingId: String(startedAt), meeting, onMetrics: (m) => setSttMetrics(m) })
+              ? new SttSource(cb, { meetingId: String(startedAt), meeting, enrolled: input.enrolled, onMetrics: (m) => setSttMetrics(m) })
               : new MicSource(cb)
           : input.kind === 'sim'
             ? new SimSource({ preset: input.preset, aiMode: settings.aiMode, model: input.model, turns: input.turns, meeting }, cb, (i, n) => setReplayProgress({ i, n }))

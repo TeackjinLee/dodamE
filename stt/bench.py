@@ -163,6 +163,8 @@ def run_whisper(name: str, audio: np.ndarray, segments, args) -> dict:
     except Exception:
         pass
     audio_sec = len(audio) / SAMPLE_RATE
+    if device == "cpu":
+        memory = {"baselineMiB": None, "peakMiB": None, "deltaMiB": None, "note": "CPU 추론이라 GPU 메모리를 쓰지 않습니다"}
     loaded.update(
         {
             "ok": True,
@@ -212,10 +214,27 @@ def run_qwen(audio: np.ndarray, args) -> dict:
         step = 30 * SAMPLE_RATE
         for offset in range(0, len(audio), step):
             chunk = audio[offset : offset + step]
-            inputs = processor(audio=chunk, sampling_rate=SAMPLE_RATE, return_tensors="pt").to(model.device)
+            # Qwen3-ASR 의 인코더는 멜 프레임 수가 100의 배수여야 한다(1프레임=10ms → 1초 단위로 0을 덧붙인다).
+            pad = (-len(chunk)) % SAMPLE_RATE
+            if pad:
+                chunk = np.concatenate([chunk, np.zeros(pad, dtype=np.float32)])
+            conversation = [{"role": "user", "content": [{"type": "audio", "audio": chunk}, {"type": "text", "text": ""}]}]
+            # transformers 5.x 의 권장 경로: 템플릿이 오디오 자리표를 알맞게 펼쳐 준다.
+            inputs = processor.apply_chat_template(
+                conversation,
+                add_generation_prompt=True,
+                tokenize=True,
+                return_dict=True,
+                return_tensors="pt",
+                sampling_rate=SAMPLE_RATE,
+            ).to(model.device)
+            for key, value in list(inputs.items()):
+                if hasattr(value, "dtype") and value.dtype.is_floating_point:
+                    inputs[key] = value.to(model.dtype)
             with torch.inference_mode():
                 ids = model.generate(**inputs, max_new_tokens=440)
-            texts.append(processor.batch_decode(ids, skip_special_tokens=True)[0])
+            trimmed = ids[:, inputs["input_ids"].shape[1] :] if "input_ids" in inputs else ids
+            texts.append(processor.batch_decode(trimmed, skip_special_tokens=True)[0])
     except Exception as e:
         watch.stop()
         return {"model": "qwen3-asr", "ok": False, "error": f"추론에 실패했습니다: {str(e)[:300]}"}

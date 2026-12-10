@@ -91,14 +91,18 @@ src/
 
 - 목업 화면에서 실행 오류가 나면 회의 화면이 한 번 자동으로 "오류 없이 다시 만들어줘"를 요청합니다(같은 목업은 한 번만).
 
-### 화자 구분 음성 인식 (WhisperLiveKit)
+### 화자 구분 음성 인식
 
-마이크는 두 가지 엔진 중 고릅니다 (시작 화면 → 음성 입력 → 마이크 → 인식 엔진).
+마이크는 세 가지 엔진 중 고릅니다 (시작 화면 → 음성 입력 → 마이크 → 인식 엔진).
 
 | 엔진 | 누가 말했는지 | 필요한 것 |
 |---|---|---|
-| 브라우저 인식 | 회의 화면의 참석자 버튼을 직접 눌러 바꿈 | Chrome/Edge |
-| Whisper · 화자 자동 구분 | 마이크 하나로 목소리별 "화자 1~4"를 나눔. 회의 화면에서 화자 번호에 참석자 이름을 연결 | 아래 설치, NVIDIA GPU 권장 |
+| 브라우저 인식 | 회의 화면의 참석자 버튼을 직접 눌러 바꿈 | Chrome/Edge (녹음이 구글 서버로 갑니다) |
+| WhisperLiveKit · 화자 구분 | 마이크 하나로 목소리별 "화자 1~4"를 나눔 | 아래 설치, NVIDIA GPU 권장 |
+| 로컬 음성 처리 · 모델 선택 | 위와 같고, **모델·화자 구분 방식을 골라 쓰고** 회의 용어 힌트와 Claude 문맥 보정이 붙음 | 아래 설치 + `scripts/wsl-install-stt.sh`, 자세한 건 [docs/stt.md](docs/stt.md) |
+
+세 번째 "로컬 음성 처리"가 이번에 새로 만든 경로입니다. 진단·설계·설치·실측값·아직 검증하지 못한 것은
+**[docs/stt.md](docs/stt.md)** 에 모아 두었습니다. 아래는 기존 WhisperLiveKit 경로 설명입니다.
 
 설치 (한 번, 수 GB 다운로드). Windows 에서는 **WSL Ubuntu 안에** 설치합니다. 이 PC처럼 Windows 애플리케이션 제어(Smart App Control)가 켜져 있으면 NeMo·scikit-learn 등의 서명 없는 DLL 이 막혀 Windows 에서는 화자 분리가 뜨지 않기 때문입니다. sudo 는 필요 없습니다.
 
@@ -114,6 +118,20 @@ wsl -d Ubuntu -e bash scripts/wsl-install-wlk.sh   # 도담이 폴더에서 실�
 - 화자 번호는 연결 한 번 동안만 유지됩니다. 일시 정지는 연결을 유지하지만, 연결이 끊겨 다시 시작하면 번호가 새로 매겨집니다.
 - 화자 분리는 4명까지, 말이 겹치거나 아주 짧은 맞장구는 틀릴 수 있습니다.
 - 환경 변수: `DODAMI_WLK_RUNTIME`(Windows 기본 `wsl`, 그 밖은 `native`), `DODAMI_WLK_WSL_DISTRO`(Ubuntu), `DODAMI_WLK_WSL_DIR`(~/.dodami-wlk), `DODAMI_WLK_HOME`, `DODAMI_WLK_PYTHON`(native 용), `DODAMI_WLK_PORT`(8765), `DODAMI_WLK_MODEL`(large-v3-turbo), `DODAMI_WLK_LANGUAGE`(ko).
+
+#### 로컬 음성 처리 서버 (모델 선택 · 문맥 보정)
+
+```powershell
+wsl -d Ubuntu -e bash scripts/wsl-install-stt.sh      # WhisperLiveKit 환경에 부족한 것만 더함
+wsl -d Ubuntu -e bash scripts/wsl-convert-komix.sh    # 한국어 특화 모델을 쓸 때만
+```
+
+- `stt/server.py` 가 Silero VAD → faster-whisper(CTranslate2) → NVIDIA Sortformer 순으로 처리하고,
+  임시(partial)·확정(final)·수정(revision) 자막을 나눠 보냅니다. 도담이 Express 가 `/api/stt/stream` 으로 이어 줍니다.
+- 모델은 `large-v3-turbo`(기본)와 `seastar105/whisper-medium-komixv2`(변환본) 중에 고릅니다. Qwen3-ASR 은 비교 후보입니다.
+- 회의 목표·안건·참석자 이름이 전문 용어 힌트로 들어가고, 확정 발언은 15초마다 Claude 가 문맥 보정합니다.
+  숫자·부정 표현·사람 이름·화자는 코드가 막아 바뀌지 않으며, 원문은 `transcript-raw.md` 에 남습니다.
+- 확인: `npm run test:stt -- --sample`, `npm run test:refine`, `npm run test:stt-bench`(실제 녹음 필요)
 
 다른 엔진을 붙이려면 `src/lib/speech.ts` 의 `SpeechSource` 를 구현하면 됩니다.
 
@@ -148,5 +166,6 @@ Astryx 규칙(`npx @astryxdesign/cli docs principles`, `docs layout`)을 따릅�
 - 목업은 오른쪽 45% 시트: 버전 탭, 데스크톱/휴대폰 전환, 전체 화면(Esc 로 닫기), 고칠 점 입력.
 - 저장된 회의로 부품만 보려면 `http://localhost:5173/preview4.html` (서버·AI 호출 없음).
 - 디자인 시안 원본: `designs/index.html` (Codex 생성 5종).
-#   d o d a m E  
+#   d o d a m E 
+ 
  

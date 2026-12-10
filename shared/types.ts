@@ -78,8 +78,8 @@ export type SttEvent =
   | ({ type: 'ready' } & SttStatus)
   | { type: 'hotwords'; terms: string[] }
   | { type: 'partial'; id: number; startMs: number; endMs: number; text: string }
-  | { type: 'final'; id: number; startMs: number; endMs: number; text: string; speakerId: number | null; decodeMs?: number; latencyMs?: number }
-  | { type: 'revision'; id: number; speakerId?: number; text?: string }
+  | { type: 'final'; id: number; startMs: number; endMs: number; text: string; speakerId: number | null; speakerName?: string | null; decodeMs?: number; latencyMs?: number }
+  | { type: 'revision'; id: number; speakerId?: number; speakerName?: string | null; text?: string }
   | { type: 'metrics'; audioSec: number; finals: number; decodeMsMedian: number | null; latencyMsMedian: number | null; gpu?: SttStatus['gpu'] }
   | { type: 'error'; message: string; fatal?: boolean }
   | { type: 'ready_to_stop' }
@@ -127,6 +127,12 @@ export interface ParticipantProfile {
   org?: string;
   /** 직급·직책 */
   title?: string;
+}
+
+/** 회의 전 마이크 테스트에서 등록해 둔 목소리 하나. embedding 은 길이를 1 로 맞춘 성문 벡터다. */
+export interface EnrolledVoice {
+  name: string;
+  embedding: number[];
 }
 
 export interface MeetingInfo {

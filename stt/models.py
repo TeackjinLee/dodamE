@@ -64,6 +64,22 @@ DIAR_BACKENDS: dict[str, dict] = {
 }
 DIAR_ORDER = ["nemotron", "sortformer", "pyannote"]
 
+# 성문(목소리 특징) 모델. 회의 전에 등록해 둔 사람을 발언마다 찾아내는 데 쓴다(stt/enroll.py).
+# 화자 구분 모델은 "누가 누구와 다른가" 만 알려 주고 번호는 매번 새로 매기므로, 사람을 고정하려면 이쪽이 따로 필요하다.
+EMBED_BACKENDS: dict[str, dict] = {
+    "titanet": {
+        "repo": "titanet_large",
+        "loader": "nemo",
+        "label": "NVIDIA TitaNet-large (성문)",
+    },
+    "ecapa": {
+        "repo": "ecapa_tdnn",
+        "loader": "nemo",
+        "label": "NVIDIA ECAPA-TDNN (성문)",
+    },
+}
+EMBED_ORDER = ["titanet", "ecapa"]
+
 # 화자 구분 스트리밍 설정(80ms 프레임 단위). Nemotron 모델 카드의 저지연 예시 값.
 STREAM_CHUNK = int(os.environ.get("DODAMI_STT_DIAR_CHUNK", 340))
 STREAM_RIGHT = int(os.environ.get("DODAMI_STT_DIAR_RIGHT", 40))
@@ -124,12 +140,21 @@ class Loaded:
     diar_name: str = "off"
     diar_label: str = ""
     diar_kind: str = ""
+    embedder: object | None = None
+    embedder_name: str = "off"
+    embedder_label: str = ""
     warnings: list[str] = field(default_factory=list)
     load_ms: dict[str, int] = field(default_factory=dict)
 
 
 def load_asr(name: str, device: str = "auto", compute_type: str = "auto", cpu_threads: int = 0) -> tuple[object, str, str, str, list[str]]:
     """Whisper 모델을 불러온다. CUDA 로 안 되면 CPU 로 내려간다(폴백)."""
+    # torch 를 먼저 불러야 CUDA 라이브러리(libcublas 등)가 올라간다.
+    # CTranslate2 만 먼저 쓰면 "libcublas.so.12 is not found" 로 실패하는 환경이 있다.
+    try:
+        import torch  # noqa: F401
+    except Exception:
+        pass
     from faster_whisper import WhisperModel
 
     spec = ASR_MODELS.get(name)
@@ -273,3 +298,63 @@ def _diarize_pyannote(pipe, audio: np.ndarray, sample_rate: int) -> list[tuple[f
     waveform = torch.from_numpy(audio.astype(np.float32)).unsqueeze(0)
     result = pipe({"waveform": waveform, "sample_rate": sample_rate})
     return [(float(turn.start), float(turn.end), _speaker_index(label)) for turn, _, label in result.itertracks(yield_label=True)]
+
+
+def load_embedder(name: str = "auto") -> tuple[object | None, str, str, list[str]]:
+    """성문(목소리 특징) 모델. (모델, 이름, 라벨, 경고). 못 올리면 None 이고 사전 등록 기능만 꺼진다.
+
+    화자 구분(load_diarizer)과는 다른 일을 한다. 화자 구분은 "이 회의 안에서 몇 명인가" 를 보고,
+    이쪽은 "그 목소리가 회의 전에 등록해 둔 누구인가" 를 본다.
+    """
+    warnings: list[str] = []
+    if name in ("off", "none"):
+        return None, "off", "성문 등록 끔", warnings
+    candidates = EMBED_ORDER if name == "auto" else [name]
+    for key in candidates:
+        spec = EMBED_BACKENDS.get(key)
+        if spec is None:
+            warnings.append(f"알 수 없는 성문 모델: {key}")
+            continue
+        try:
+            started = time.monotonic()
+            model = _load_nemo_speaker(spec["repo"])
+            log.info("성문 모델 준비: %s (%.1fs)", spec["label"], time.monotonic() - started)
+            return model, key, spec["label"], warnings
+        except Exception as e:
+            warnings.append(f"{spec['label']} 을 쓸 수 없습니다: {str(e)[:200]}")
+            log.warning("성문 모델 %s 실패: %s", key, e)
+    warnings.append("성문 모델이 없어 화자 사전 등록을 쓸 수 없습니다 (화자 번호는 그대로 나옵니다).")
+    return None, "off", "성문 모델 없음", warnings
+
+
+def _load_nemo_speaker(repo: str):
+    import torch
+    from nemo.collections.asr.models import EncDecSpeakerLabelModel
+
+    model = EncDecSpeakerLabelModel.from_pretrained(repo, map_location="cuda" if torch.cuda.is_available() else "cpu")
+    model.eval()
+    return model
+
+
+def embed(model: object, audio: np.ndarray, sample_rate: int = 16000) -> np.ndarray | None:
+    """소리 한 덩이에서 목소리 특징 벡터를 뽑는다. 못 뽑으면 None (숫자를 만들어 내지 않는다).
+
+    audio 는 float32 (-1~1) 모노. 너무 짧으면 특징이 불안정해서 부르는 쪽에서 미리 걸러야 한다.
+    """
+    if model is None or audio is None or audio.size == 0:
+        return None
+    try:
+        import torch
+
+        with torch.inference_mode():
+            device = next(model.parameters()).device
+            signal = torch.from_numpy(np.ascontiguousarray(audio, dtype=np.float32)).unsqueeze(0).to(device)
+            length = torch.tensor([signal.shape[1]], device=device)
+            out = model.forward(input_signal=signal, input_signal_length=length)
+            # NeMo 화자 모델은 (logits, embeddings) 를 준다. 버전에 따라 하나만 주기도 한다.
+            embeddings = out[1] if isinstance(out, (tuple, list)) and len(out) > 1 else out
+            vector = embeddings[0].detach().float().cpu().numpy().reshape(-1)
+        return vector if vector.size else None
+    except Exception as e:  # pragma: no cover - 하드웨어·버전마다 다르다
+        log.warning("성문 추출 실패: %s", e)
+        return None

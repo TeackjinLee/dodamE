@@ -3,12 +3,13 @@ import { Banner, Button, Card, Divider, SegmentedControl, SegmentedControlItem, 
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Heading } from '@astryxdesign/core/Text';
 import { useState } from 'react';
-import type { AiMode, MeetingInfo, ParticipantProfile, ProjectInfo, RoomInfo, SessionSnapshot, SimPresetInfo } from '../../shared/types';
+import type { AiMode, EnrolledVoice, MeetingInfo, ParticipantProfile, ProjectInfo, RoomInfo, SessionSnapshot, SimPresetInfo } from '../../shared/types';
 import { SAMPLE_MEETING } from '../lib/sample';
 import type { Settings } from '../lib/settings';
 import { MIC_HELP, requestMic, speechSupported } from '../lib/mic';
 import { MicPanel } from './MicPanel';
 import { WhisperPanel } from './WhisperPanel';
+import { MicTestPanel } from './MicTestPanel';
 import { SttPanel } from './SttPanel';
 import { ClaudeAuthBox } from './ClaudeAuthBox';
 import { ProjectPicker } from './ProjectPicker';
@@ -26,7 +27,12 @@ export type InputSource =
   | { kind: 'chat'; name: string }
   /** 진행자의 회의방에 초대 링크로 들어온 참여자 (AI 호출은 진행자 화면이 한다) */
   | { kind: 'guest'; roomId: string; name: string; room: RoomInfo }
-  | { kind: 'mic'; engine?: 'browser' | 'whisper' | 'local' }
+  | {
+      kind: 'mic';
+      engine?: 'browser' | 'whisper' | 'local';
+      /** 회의 전 마이크 테스트에서 등록해 둔 목소리. 'local' 엔진에서만 쓴다. */
+      enrolled?: EnrolledVoice[];
+    }
   | { kind: 'replay'; script: string; speed: number }
   | { kind: 'sim'; preset: string; turns: number; model: string };
 
@@ -47,6 +53,8 @@ export function StartScreen(props: {
   const [simTurns, setSimTurns] = useState(12);
   const [simModel, setSimModel] = useState('sonnet');
   const [micReady, setMicReady] = useState(false);
+  /** 회의 전 마이크 테스트에서 등록한 목소리 */
+  const [enrolled, setEnrolled] = useState<EnrolledVoice[]>([]);
   const [wlkReady, setWlkReady] = useState(false);
   const [sttReady, setSttReady] = useState(false);
   const engine = settings.micEngine;
@@ -165,7 +173,7 @@ export function StartScreen(props: {
         source === 'chat'
           ? { kind: 'chat', name: settings.myName.trim() || '진행자' }
           : source === 'mic'
-          ? { kind: 'mic', engine }
+          ? { kind: 'mic', engine, enrolled: engine === 'local' && enrolled.length ? enrolled : undefined }
           : source === 'sim'
             ? { kind: 'sim', preset: simPresetId, turns: simTurns, model: simModel }
             : { kind: 'replay', script, speed },
@@ -274,6 +282,7 @@ export function StartScreen(props: {
                   />
                 )}
                 <MicPanel onReady={setMicReady} />
+                <MicTestPanel participants={participantNames} canSplit={engine === 'local' && sttReady} onEnrolled={setEnrolled} />
               </VStack>
             )}
 

@@ -17,7 +17,7 @@ export interface SpeechCallbacks {
   onInterim(text: string, speaker?: string, voice?: string): void;
   onFinal(text: string, speaker?: string, voice?: string, meta?: SpeechMeta): void;
   /** 이미 확정한 발언의 화자·글자가 뒤늦게 바뀌었을 때 (로컬 음성 처리 서버만 보낸다) */
-  onRevise?(sttId: number, patch: { voice?: string; text?: string }): void;
+  onRevise?(sttId: number, patch: { voice?: string; text?: string; speaker?: string }): void;
   onState(state: 'running' | 'paused' | 'stopped', message?: string): void;
   onError?(err: ApiError): void;
 }

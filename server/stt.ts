@@ -15,7 +15,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
 import WebSocket, { WebSocketServer } from 'ws';
-import type { SttFinal, SttStatus } from '../shared/types';
+import type { EnrolledVoice, SttFinal, SttStatus } from '../shared/types';
 
 const HOME = process.env.DODAMI_STT_HOME ?? join(homedir(), '.dodami', 'stt');
 const PORT = Number(process.env.DODAMI_STT_PORT ?? 8766);
@@ -147,6 +147,22 @@ export async function sttStop(): Promise<SttStatus> {
 
 // ───────── 브라우저 ↔ 파이썬 서버 다리 ─────────
 
+/** 브라우저가 보낸 등록 정보를 걸러 낸다. 이름과 벡터가 성한 것만, 회의당 최대 20명. */
+export function cleanEnrolled(raw: unknown): EnrolledVoice[] {
+  if (!Array.isArray(raw)) return [];
+  const out: EnrolledVoice[] = [];
+  for (const item of raw) {
+    const name = String((item as any)?.name ?? '').trim();
+    const vec = (item as any)?.embedding;
+    if (!name || !Array.isArray(vec) || vec.length < 16 || vec.length > 4096) continue;
+    const numbers = vec.map(Number);
+    if (numbers.some((n) => !Number.isFinite(n))) continue;
+    out.push({ name, embedding: numbers });
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
 /** 회의 하나의 확정 발언 원문. Claude 문맥 보정(server/refine.ts)이 여기서 원문을 가져간다. */
 export interface SttSession {
   id: string;
@@ -158,6 +174,11 @@ export interface SttSession {
    * 그래서 다리가 회의 안에서 겹치지 않는 번호·시각으로 바꿔 준다.
    */
   nextId: number;
+  /**
+   * 회의 전 마이크 테스트에서 등록해 둔 목소리 특징 [{name, embedding}].
+   * 여기 들고 있다가 다시 연결할 때도 파이썬 서버에 함께 보내, 연결이 끊겨도 같은 사람으로 찾게 한다.
+   */
+  enrolled?: EnrolledVoice[];
 }
 
 const sessions = new Map<string, SttSession>();
@@ -300,7 +321,9 @@ function bridge(browser: WebSocket) {
       // 회의 시작부터 지금까지 지난 시간을 더해, 다시 연결해도 발언 시각이 0 으로 돌아가지 않게 한다.
       msBase = Math.max(0, Date.now() - session.startedAt);
       if (sessions.size > 20) sessions.delete([...sessions.keys()][0]);
-      toPython(JSON.stringify({ type: 'config', language: cfg.language ?? 'ko', hotwords: terms }));
+      // 등록된 목소리: 이번에 새로 보냈으면 그것을, 아니면 회의에 저장해 둔 것을 쓴다.
+      if (Array.isArray(cfg.enrolled)) session.enrolled = cleanEnrolled(cfg.enrolled);
+      toPython(JSON.stringify({ type: 'config', language: cfg.language ?? 'ko', hotwords: terms, enrolled: session.enrolled ?? [] }));
       send({ type: 'hotwords', terms });
       return;
     }
