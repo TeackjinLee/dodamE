@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="../public/favicon.png" data-public-asset="favicon.png" />
+  <title>도담이 (Dodam-i) 변경 히스토리</title>
+  <style>
+    :root {
+      --brand: #16a34a;
+      --brand-dark: #15803d;
+      --brand-deep: #1d5b26;
+      --brand-soft: #ecfdf5;
+      --brand-border: #bbf7d0;
+
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-muted: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --add-bg: #ecfdf5;
+      --add-fg: #15803d;
+      --add-bd: #bbf7d0;
+      --chg-bg: #eff6ff;
+      --chg-fg: #1d4ed8;
+      --chg-bd: #bfdbfe;
+      --del-bg: #fff1f2;
+      --del-fg: #be123c;
+      --del-bd: #fecdd3;
+      --doc-bg: #f5f3ff;
+      --doc-fg: #6d28d9;
+      --doc-bd: #ddd6fe;
+      --wip-bg: #fffbeb;
+      --wip-fg: #b45309;
+      --wip-bd: #fde68a;
+
+      --radius: 14px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.06);
+      --nav-h: 62px;
+      --font-sans: "Pretendard Variable", "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", "D2Coding", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.66;
+      font-size: 15px;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--brand-dark); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 6px;
+      color: var(--text);
+    }
+
+    /* ── Top Navigation ── */
+    .topnav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: var(--nav-h);
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 17px;
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .brand img { width: 34px; height: 34px; display: block; }
+    .brand-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--doc-bg);
+      color: var(--doc-fg);
+      border: 1px solid var(--doc-bd);
+    }
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-muted);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .nav-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 7px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      transition: all 0.15s ease;
+    }
+    .nav-tab:hover { color: var(--text); text-decoration: none; }
+    .nav-tab.active {
+      background: var(--surface);
+      color: var(--brand-deep);
+      box-shadow: var(--shadow-sm);
+    }
+    .nav-right { display: flex; align-items: center; gap: 10px; }
+    .btn-ghost {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .btn-ghost:hover { background: var(--surface-muted); color: var(--text); }
+
+    /* ── Container ── */
+    .container {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 28px 24px 72px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* ── Header Banner ── */
+    .hero {
+      background: linear-gradient(135deg, #ffffff 0%, #f8fafc 55%, #f5f3ff 100%);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 32px;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    .hero h1 { margin: 0 0 8px; font-size: 27px; letter-spacing: -0.02em; }
+    .hero p { margin: 0; color: var(--text-secondary); font-size: 14.8px; max-width: 62ch; }
+
+    /* ── Stats ── */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .stat-label { font-size: 12px; color: var(--text-muted); font-weight: 600; margin-bottom: 4px; }
+    .stat-val { font-size: 20px; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+    .stat-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+    /* ── Controls Bar ── */
+    .controls {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      box-shadow: var(--shadow-sm);
+    }
+    .filter-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .filter-btn {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .filter-btn:hover { background: var(--surface-muted); color: var(--text); }
+    .filter-btn.active {
+      background: var(--text);
+      color: #ffffff;
+      border-color: var(--text);
+    }
+    .search-input {
+      padding: 7px 13px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-family: inherit;
+      font-size: 13.5px;
+      min-width: 220px;
+      outline: none;
+    }
+    .search-input:focus {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
+    }
+
+    /* ── Vertical Timeline ── */
+    .timeline {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      padding-left: 28px;
+    }
+    .timeline::before {
+      content: "";
+      position: absolute;
+      left: 9px;
+      top: 12px;
+      bottom: 12px;
+      width: 2px;
+      background: var(--border-strong);
+      border-radius: 2px;
+    }
+
+    article.entry {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.15s ease;
+    }
+    article.entry:hover { border-color: var(--border-strong); }
+    article.entry::before {
+      content: "";
+      position: absolute;
+      left: -25px;
+      top: 26px;
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 3px solid var(--brand);
+      box-shadow: 0 0 0 4px var(--bg);
+    }
+    article.entry[data-state="wip"]::before { border-color: #d97706; }
+    article.entry[data-state="docs"]::before { border-color: #7c3aed; }
+    article.entry.hidden { display: none; }
+
+    .entry-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .entry-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .date-pill {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      padding: 2px 10px;
+      border-radius: 999px;
+    }
+    .commit-pill {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+    .state-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    .state-pill.wip { background: var(--wip-bg); color: var(--wip-fg); border-color: var(--wip-bd); }
+    .state-pill.release { background: var(--add-bg); color: var(--add-fg); border-color: var(--add-bd); }
+    .state-pill.docs { background: var(--doc-bg); color: var(--doc-fg); border-color: var(--doc-bd); }
+
+    .entry h2 {
+      margin: 4px 0 6px;
+      font-size: 18.5px;
+      letter-spacing: -0.015em;
+      line-height: 1.35;
+    }
+    .entry-summary {
+      margin: 0 0 14px;
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    /* ── Change Items ── */
+    .changes {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .changes li {
+      display: grid;
+      grid-template-columns: 74px minmax(0, 1fr);
+      gap: 10px;
+      align-items: start;
+      font-size: 14px;
+    }
+    .changes li.dimmed { opacity: 0.25; }
+    .chg-tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      margin-top: 2px;
+    }
+    .chg-tag.added { background: var(--add-bg); color: var(--add-fg); border-color: var(--add-bd); }
+    .chg-tag.changed { background: var(--chg-bg); color: var(--chg-fg); border-color: var(--chg-bd); }
+    .chg-tag.removed { background: var(--del-bg); color: var(--del-fg); border-color: var(--del-bd); }
+    .chg-tag.docs { background: var(--doc-bg); color: var(--doc-fg); border-color: var(--doc-bd); }
+
+    /* ── Affected Files Details ── */
+    details.files {
+      margin-top: 14px;
+      border-top: 1px dashed var(--border);
+      padding-top: 10px;
+    }
+    details.files summary {
+      cursor: pointer;
+      font-size: 12.8px;
+      font-weight: 600;
+      color: var(--text-muted);
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    details.files summary::-webkit-details-marker { display: none; }
+    details.files summary:hover { color: var(--text); }
+    .file-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .file-chips code {
+      font-size: 12px;
+      background: var(--bg);
+      color: var(--text-secondary);
+    }
+
+    /* ── Policy Card ── */
+    .policy {
+      background: var(--brand-soft);
+      border: 1px solid var(--brand-border);
+      border-radius: 14px;
+      padding: 18px 22px;
+      font-size: 13.8px;
+      color: #14532d;
+    }
+    .policy strong { display: block; margin-bottom: 6px; font-size: 14.5px; }
+    .policy ul { margin: 0; padding-left: 18px; }
+    .policy li { margin-bottom: 4px; }
+
+    .empty-msg {
+      display: none;
+      text-align: center;
+      padding: 36px 20px;
+      background: var(--surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: 14px;
+      color: var(--text-muted);
+    }
+
+    footer.doc-footer {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      padding-top: 8px;
+    }
+
+    @media (max-width: 780px) {
+      .topnav { flex-wrap: wrap; height: auto; padding: 12px 16px; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .changes li { grid-template-columns: 1fr; gap: 3px; }
+      .timeline { padding-left: 22px; }
+      article.entry { padding: 18px 16px; }
+    }
+    @media print {
+      .topnav, .controls { display: none !important; }
+      body { background: #fff; }
+      article.entry { break-inside: avoid; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topnav">
+    <div class="brand">
+      <img src="../public/dodami/thinking.gif" data-public-asset="dodami/thinking.gif" data-static-asset="dodami/thinking.png" alt="도담이" />
+      <span>도담이 변경 히스토리</span>
+      <span class="brand-badge">Changelog</span>
+    </div>
+
+    <nav class="nav-tabs" aria-label="문서 전환">
+      <a class="nav-tab" href="manual.html">📘 설명서 (최신)</a>
+      <a class="nav-tab active" href="history.html">🕒 변경 히스토리</a>
+    </nav>
+
+    <div class="nav-right">
+      <button class="btn-ghost" type="button" id="toggleFilesBtn">영향 파일 모두 펼치기</button>
+      <button class="btn-ghost" type="button" onclick="window.print()">인쇄 / PDF</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="hero">
+      <div>
+        <h1>도담이 (Dodam-i) 변경 히스토리</h1>
+        <p>
+          도담이 프로젝트에 기능이 <strong>추가·수정·삭제</strong>될 때마다 시간순(최신순)으로 누적 기록하는 전용 이력 문서입니다.
+          현재 기준 최신 사용법과 시스템 명세는 <a href="manual.html"><strong>설명서 (docs/manual.html)</strong></a>를 참고하세요.
+        </p>
+      </div>
+      <a class="btn-ghost" href="manual.html">← 최신 설명서로 이동</a>
+    </div>
+
+    <div class="stats" id="statsBar">
+      <div class="stat">
+        <div class="stat-label">총 기록 마일스톤</div>
+        <div class="stat-val" id="statEntries">6건</div>
+        <div class="stat-sub">최신순 정렬</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">최종 갱신일</div>
+        <div class="stat-val" style="font-size:17px;">2026-12-10</div>
+        <div class="stat-sub">feature/whisper-diarization</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">기록된 변경 항목</div>
+        <div class="stat-val" id="statItems">-</div>
+        <div class="stat-sub" id="statBreakdown">추가 · 수정 · 삭제 · 문서</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">현재 앱 버전</div>
+        <div class="stat-val">v0.1.0</div>
+        <div class="stat-sub">도담이 MVP+ 확장</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="filter-group" role="group" aria-label="변경 유형 필터">
+        <button class="filter-btn active" type="button" data-filter="all">전체</button>
+        <button class="filter-btn" type="button" data-filter="added">추가 (Added)</button>
+        <button class="filter-btn" type="button" data-filter="changed">수정 (Changed)</button>
+        <button class="filter-btn" type="button" data-filter="removed">삭제 (Removed)</button>
+        <button class="filter-btn" type="button" data-filter="docs">문서·규칙 (Docs)</button>
+      </div>
+      <input class="search-input" id="historySearch" type="search" placeholder="키워드·커밋·파일명 검색…" aria-label="히스토리 검색" />
+    </div>
+
+    <div class="timeline" id="timeline">
+      <!-- HISTORY-ENTRIES-START: 새로운 변경 기록은 이 주석 바로 아래에 최신순으로 추가합니다 -->
+
+      <!-- Entry 7: 성문 등록 실측 -->
+      <article class="entry" data-state="docs" data-date="2026-12-10">
+        <div class="entry-top">
+          <div class="entry-meta">
+            <span class="date-pill">2026-12-10</span>
+            <span class="state-pill docs">측정 · 문서</span>
+            <span class="commit-pill">feature/whisper-diarization</span>
+          </div>
+        </div>
+        <h2>성문(목소리 사전 등록) 모델을 실제로 올려 확인하고 측정값을 문서화</h2>
+        <p class="entry-summary">WSL 환경(<code>~/.dodami-wlk/.venv</code>)에서 TitaNet-large 를 실제로 불러와 192차원 벡터 추출과 <code>best_match</code> 선택까지 확인했고, 그 결과와 아직 재지 못한 것을 <code>docs/stt.md</code> 에 기록했다. 사전 등록 기능 자체는 <code>394632a</code> 에 이미 들어가 있다.</p>
+        <ul class="changes">
+          <li data-kind="docs"><span class="chg-tag docs">문서</span><span><code>docs/stt.md</code> 3장에 "성문 — 목소리 사전 등록" 절 추가: TitaNet 동작 확인 / ECAPA 미확인, 처리 순서(<code>identify</code> → <code>rediarize</code> → <code>recount_names</code>), whisper 엔진에서 쓸 수 없는 이유</span></li>
+          <li data-kind="docs"><span class="chg-tag docs">문서</span><span>성문 모델만 올렸을 때의 <code>torch.cuda.memory_allocated()</code> 값 <strong>196MiB</strong>(3초 추출 후 204MiB) 기록. 6장의 2,939MiB 는 nvidia-smi 기준이라 더할 수 없음을 명시. 그 값은 <code>load_embedder</code> 가 생긴 <code>394632a</code> 이전 측정이라 성문 모델을 포함하지 않으며(<code>git log -S</code> 로 확인), 포함 값은 <code>--embedder off</code> 와 기본값으로 각각 띄워 <code>/health</code> 의 <code>usedMiB</code> 를 비교해 재야 한다고 기록</span></li>
+          <li data-kind="docs"><span class="chg-tag docs">문서</span><span>7장(미검증)에 성문 문턱값 항목 추가 — <code>MIN_SIM</code> 0.55 · <code>MIN_MARGIN</code> 0.05 를 사람 목소리로 재지 않았고, 확인에 쓴 값은 합성 음(맞는 쪽 0.70 / 2등 0.47)이라는 사실 명시</span></li>
+        </ul>
+        <details class="files">
+          <summary>관련 파일 1개 보기</summary>
+          <div class="file-chips">
+            <code>docs/stt.md</code>
+          </div>
+        </details>
+      </article>
+
+      <!-- Entry 6: Documentation System -->
+      <article class="entry" data-state="docs" data-date="2026-12-10">
+        <div class="entry-top">
+          <div class="entry-meta">
+            <span class="date-pill">2026-12-10</span>
+            <span class="state-pill docs">문서 체계 구축</span>
+            <span class="commit-pill">Docs &amp; Rule</span>
+          </div>
+        </div>
+        <h2>도담이 HTML 최신 설명서·변경 히스토리 분리 구축 및 자동 동기화 규칙 수립</h2>
+        <p class="entry-summary">
+          언제든 브라우저로 열어볼 수 있는 독립 HTML 설명서(최신 상태 전용)와 변경 히스토리(누적 기록 전용)를 분리 생성하고,
+          향후 코드가 추가·수정·삭제될 때 두 문서를 항상 최신으로 유지하도록 워크스페이스 규칙을 등록했습니다.
+        </p>
+        <ul class="changes">
+          <li data-kind="docs">
+            <span class="chg-tag docs">문서</span>
+            <span><strong>최신 설명서(<code>docs/manual.html</code>) 생성</strong> — 전체 아키텍처 흐름도, 실행·스크립트, 4종 AI 엔진, 4종 입력 방식·다인 회의방, 도식 3모드(결과·카드·그래프), 호출어·점검·결정 카드, Astryx 18종 목업 양식, 참고 프로젝트·UI 사전 분석, 로컬 STT·목소리 등록·문맥 보정, 캐릭터 가이드, API·환경 변수·폴더 구조 수록</span>
+          </li>
+          <li data-kind="docs">
+            <span class="chg-tag docs">문서</span>
+            <span><strong>변경 히스토리(<code>docs/history.html</code>) 분리 생성</strong> — 최초 구현부터 현재 작업 브랜치까지의 추가·수정·삭제 이력을 유형 필터·검색 가능한 타임라인으로 정리</span>
+          </li>
+          <li data-kind="added">
+            <span class="chg-tag added">추가</span>
+            <span><strong>자동 문서 동기화 규칙(<code>AGENTS.md</code>) 추가</strong> — 향후 기능 추가·수정·삭제 작업 시 <code>docs/manual.html</code>을 최신 상태로 갱신하고 <code>docs/history.html</code> 최상단에 이력을 누적하도록 영구 지침 등록</span>
+          </li>
+        </ul>
+        <details class="files">
+          <summary>관련 파일 3개 보기</summary>
+          <div class="file-chips">
+            <code>docs/manual.html</code>
+            <code>docs/history.html</code>
+            <code>AGENTS.md</code>
+          </div>
+        </details>
+      </article>
+
+      <!-- Entry 5: Multi-Provider CLI (Uncommitted working tree on feature/whisper-diarization) -->
+      <article class="entry" data-state="wip" data-date="2026-12-10">
+        <div class="entry-top">
+          <div class="entry-meta">
+            <span class="date-pill">2026-12-10</span>
+            <span class="state-pill wip">작업 반영 · 미커밋</span>
+            <span class="commit-pill">feature/whisper-diarization</span>
+          </div>
+        </div>
+        <h2>다중 AI CLI 엔진 지원 (Antigravity <code>agy</code> · Gemini CLI 통합 및 계정 UI 개편)</h2>
+        <p class="entry-summary">
+          기존 Claude CLI 단일 연동에서 Antigravity CLI(<code>agy</code>, 개인 Google 로그인 기반 Gemini 4)와
+          Gemini CLI(API 키 · Google OAuth · GCP 프로젝트 ID)까지 확장해 총 4개 AI 모드로 회의·목업·보정·가상 회의를 실행할 수 있도록 통합했습니다.
+        </p>
+        <ul class="changes">
+          <li data-kind="added">
+            <span class="chg-tag added">추가</span>
+            <span><strong>공통 CLI 세션 팩토리(<code>server/cliSession.ts</code>)</strong> 및 Antigravity(<code>agyAuth.ts</code>, <code>agySession.ts</code>)·Gemini(<code>geminiAuth.ts</code>, <code>geminiSession.ts</code>) 백엔드 구현</span>
+          </li>
+          <li data-kind="added">
+            <span class="chg-tag added">추가</span>
+            <span><strong>계정 인증 API 확장</strong> — <code>/api/agy/{status,login,reset}</code> 및 <code>/api/gemini/{status,login,relogin,logout,login-code,api-key,cloud-project,reset}</code> 엔드포인트 추가</span>
+          </li>
+          <li data-kind="added">
+            <span class="chg-tag added">추가</span>
+            <span><strong>엔진별 모델 선택 확장</strong> — Gemini 4(Carbon/Hydrogen/Neon) 및 Gemini 3.1/3.5/3.8/auto 진행·결론 모델 설정(<code>agyLiveModel</code>, <code>agyHeavyModel</code>, <code>geminiLiveModel</code>, <code>geminiHeavyModel</code>)과 5시간/주간 잔여 할당량 표시</span>
+          </li>
+          <li data-kind="changed">
+            <span class="chg-tag changed">수정</span>
+            <span><strong>범용 인증 박스(<code>AiAuthBox</code>) 및 다중 Provider 연동</strong> — <code>ClaudeAuthBox.tsx</code>를 Claude/agy/Gemini 공용으로 확장하고, <code>claudeAi.ts</code>·<code>refine.ts</code>·<code>simulate.ts</code>·<code>mockup/*</code>·<code>StartScreen.tsx</code>·<code>MeetingHeader.tsx</code>·<code>Modals.tsx</code>가 선택된 CLI 엔진을 일관되게 사용하도록 수정</span>
+          </li>
+        </ul>
+        <details class="files">
+          <summary>관련 파일 22개 보기</summary>
+          <div class="file-chips">
+            <code>server/cliSession.ts</code>
+            <code>server/agyAuth.ts</code>
+            <code>server/agySession.ts</code>
+            <code>server/geminiAuth.ts</code>
+            <code>server/geminiSession.ts</code>
+            <code>server/index.ts</code>
+            <code>server/claudeAi.ts</code>
+            <code>server/claudeSession.ts</code>
+            <code>server/refine.ts</code>
+            <code>server/simulate.ts</code>
+            <code>server/mockup/index.ts</code>
+            <code>server/mockup/formGenerator.ts</code>
+            <code>server/mockup/astryxGenerator.ts</code>
+            <code>server/mockup/claudeGenerator.ts</code>
+            <code>shared/types.ts</code>
+            <code>src/App.tsx</code>
+            <code>src/lib/settings.ts</code>
+            <code>src/components/ClaudeAuthBox.tsx</code>
+            <code>src/components/StartScreen.tsx</code>
+            <code>src/components/Meeting.tsx</code>
+            <code>src/components/Modals.tsx</code>
+            <code>src/components/v4/MeetingHeader.tsx</code>
+          </div>
+        </details>
+      </article>
+
+      <!-- Entry 4: Commit 394632a -->
+      <article class="entry" data-state="release" data-date="2026-12-10">
+        <div class="entry-top">
+          <div class="entry-meta">
+            <span class="date-pill">2026-12-10 14:09</span>
+            <span class="state-pill release">Commit</span>
+            <span class="commit-pill">394632a</span>
+          </div>
+        </div>
+        <h2>회의 전 마이크 테스트 · 목소리 사전 등록(성문 매칭) 및 STT 설계 문서화</h2>
+        <p class="entry-summary">
+          화자 분리 모델이 연결 재시작이나 윈도우 이동 시 화자 번호를 재할당하는 한계를 해결하기 위해,
+          회의 시작 전 참석자별 목소리를 사전 등록(성문 임베딩)해 회의 중 자동으로 실명을 매칭하는 기능과 벤치마크 정답 초안 도구를 추가했습니다.
+        </p>
+        <ul class="changes">
+          <li data-kind="added">
+            <span class="chg-tag added">추가</span>
+            <span><strong>회의 전 마이크 테스트 &amp; 목소리 사전 등록 UI(<code>MicTestPanel.tsx</code>, <code>src/lib/micTest.ts</code>, <code>src/lib/pcmWorklet.ts</code>)</strong> — 실시간 음량 게이지, 테스트 녹음 화자별 들어보기, 참석자 이름 연결 즉시 성문 등록</span>
+          </li>
+          <li data-kind="added">
+            <span class="chg-tag added">추가</span>
+            <span><strong>성문 임베딩 매칭 모듈(<code>stt/enroll.py</code>, <code>stt/test_enroll.py</code>)</strong> — L2 정규화 평균 임베딩 및 코사인 유사도(임계 <code>0.55</code>, 마진 <code>0.05</code>) 기반 자동 화자 식별, <code>EnrolledVoice</code> 타입 추가</span>
+          </li>
+          <li data-kind="added">
+            <span class="chg-tag added">추가</span>
+            <span><strong>벤치마크 정답 초안 도구(<code>stt/draft.py</code>, <code>scripts/stt-draft.mjs</code>, <code>npm run stt:draft</code>)</strong> — 긴 녹음을 120초 오버랩 창으로 분할해 교정 가능한 초안(<code>.md</code>) 및 정답(<code>.txt</code>/<code>.rttm</code>) 변환 지원</span>
+          </li>
+          <li data-kind="docs">
+            <span class="chg-tag docs">문서</span>
+            <span><strong>로컬 음성 처리 기술 문서(<code>docs/stt.md</code>) 작성</strong> 및 <code>README.md</code> 업데이트 (기존 방식 진단, 파이프라인 설계, 모델별 검증 결과, 실측 GPU/지연 수치 기록)</span>
+          </li>
+          <li data-kind="changed">
+            <span class="chg-tag changed">수정</span>
+            <span><code>stt/server.py</code>, <code>stt/models.py</code>, <code>server/stt.ts</code>, <code>src/lib/sttLive.ts</code>, <code>Meeting.tsx</code>, <code>StartScreen.tsx</code>에 사전 등록 성문 전달 및 실시간 화자 이름 반영 연동</span>
+          </li>
+        </ul>
+        <details class="files">
+          <summary>관련 파일 20개 보기</summary>
+          <div class="file-chips">
+            <code>src/components/MicTestPanel.tsx</code>
+            <code>src/lib/micTest.ts</code>
+            <code>src/lib/pcmWorklet.ts</code>
+            <code>stt/enroll.py</code>
+            <code>stt/test_enroll.py</code>
+            <code>stt/draft.py</code>
+            <code>scripts/stt-draft.mjs</code>
+            <code>docs/stt.md</code>
+            <code>stt/server.py</code>
+            <code>stt/models.py</code>
+            <code>stt/bench.py</code>
+            <code>server/stt.ts</code>
+            <code>shared/types.ts</code>
+            <code>src/components/StartScreen.tsx</code>
+            <code>src/components/Meeting.tsx</code>
+            <code>src/lib/sttLive.ts</code>
+            <code>src/lib/speech.ts</code>
+            <code>scripts/stt-bench.mjs</code>
+            <code>package.json</code>
+            <code>README.md</code>
+          </div>
+        </details>
+      </article>
+
+      <!-- Entry 3: Commit 7029246 -->
+      <article class="entry" data-state="release" data-date="2026-12-10">
+        <div class="entry-top">
+          <div class="entry-meta">
+            <span class="date-pill">2026-12-10 13:42</span>
+            <span class="state-pill release">Commit</span>
+            <span class="commit-pill">7029246</span>
+          </div>
+        </div>
+        <h2>로컬 음성 처리 서버 · 다인 채팅 회의방 · Astryx 양식 목업 18종 · 참석자 소속/직급</h2>
+        <p class="entry-summary">
+          WSL GPU 기반 로컬 STT 파이프라인과 AI 문맥 보정 안전장치, 초대 링크 기반 다인 채팅 회의방(SSE),
+          일관된 JSON 스펙 기반 Astryx 양식 목업 18종, 참석자 소속·직급 프로필 및 모델 선택 드롭다운을 대규모 도입했습니다.
+        </p>
+        <ul class="changes">
+          <li data-kind="added">
+            <span class="chg-tag added">추가</span>
+            <span><strong>로컬 STT 서버(<code>stt/</code>, <code>server/stt.ts</code>, <code>SttPanel.tsx</code>, <code>src/lib/sttLive.ts</code>) &amp; WhisperLiveKit(<code>server/wlk.ts</code>, <code>WhisperPanel.tsx</code>, <code>src/lib/whisper.ts</code>)</strong> — Silero VAD → faster-whisper(<code>large-v3-turbo</code>/<code>komixv2</code>) → Sortformer, <code>partial/final/revision</code> 이벤트, WSL 설치·변환·스모크·벤치마크 스크립트 추가</span>
+          </li>
+          <li data-kind="added">
+            <span class="chg-tag added">추가</span>
+            <span><strong>AI 문맥 보정 + 코드 가드(<code>server/refine.ts</code>, <code>server/refine.test.ts</code>)</strong> — 숫자·수량·부정어·사람 이름·화자 변경 차단, 원문 비교표(<code>transcript-raw.md</code>) 저장 지원</span>
+          </li>
+          <li data-kind="added">
+            <span class="chg-tag added">추가</span>
+            <span><strong>다인 채팅 회의방(<code>server/room.ts</code>, <code>JoinScreen.tsx</code>, <code>src/lib/room.ts</code>)</strong> — 초대 링크(<code>?join=방번호</code>), SSE 실시간 상태 동기화, 사내망 공유 모드(<code>DODAMI_SHARE=1</code>) 및 외부 IP 루프백 보호 미들웨어</span>
+          </li>
+          <li data-kind="added">
+            <span class="chg-tag added">추가</span>
+            <span><strong>Astryx 양식 목업 18종(<code>shared/astryx-templates.js</code>, <code>shared/formMockup.ts</code>, <code>shared/astryxHtml.ts</code>, <code>server/mockup/formGenerator.ts</code>)</strong> — JSON 스펙 기반 인터랙티브 양식 컴포넌트와 자유형 자동 폴백, 4종 디자인 시연 강화</span>
+          </li>
+          <li data-kind="added">
+            <span class="chg-tag added">추가</span>
+            <span><strong>참석자 소속·직급(<code>ParticipantProfile</code>)</strong> 및 시작 화면 모델 선택 드롭다운 추가</span>
+          </li>
+          <li data-kind="changed">
+            <span class="chg-tag changed">수정</span>
+            <span><code>StartScreen.tsx</code>, <code>Meeting.tsx</code>, <code>server/index.ts</code>, <code>server/prompts.ts</code>, <code>server/storage.ts</code>, <code>vite.config.ts</code>, <code>shared/types.ts</code> 전반 확장</span>
+          </li>
+          <li data-kind="removed">
+            <span class="chg-tag removed">삭제</span>
+            <span>구형 블록 목업 모듈(<code>shared/mockupBlocks.ts</code>, <code>server/mockup/blockGenerator.ts</code>) 제거(Astryx 양식으로 대체) 및 미채택 캐릭터 시안 4종(<code>char1~3, char5</code>, <code>designs/characters/index.html</code>) 정리</span>
+          </li>
+        </ul>
+        <details class="files">
+          <summary>관련 파일 58개 중 주요 파일 보기</summary>
+          <div class="file-chips">
+            <code>stt/server.py</code>
+            <code>stt/models.py</code>
+            <code>stt/pipeline.py</code>
+            <code>stt/bench.py</code>
+            <code>stt/metrics.py</code>
+            <code>server/stt.ts</code>
+            <code>server/wlk.ts</code>
+            <code>server/refine.ts</code>
+            <code>server/refine.test.ts</code>
+            <code>server/room.ts</code>
+            <code>server/mockup/formGenerator.ts</code>
+            <code>shared/astryx-templates.js</code>
+            <code>shared/astryxHtml.ts</code>
+            <code>shared/formMockup.ts</code>
+            <code>src/components/JoinScreen.tsx</code>
+            <code>src/components/SttPanel.tsx</code>
+            <code>src/components/WhisperPanel.tsx</code>
+            <code>scripts/wsl-install-wlk.sh</code>
+            <code>scripts/wsl-install-stt.sh</code>
+            <code>scripts/wsl-convert-komix.sh</code>
+            <code>vite.config.ts</code>
+          </div>
+        </details>
+      </article>
+
+      <!-- Entry 2: Commit 80a9437 -->
+      <article class="entry" data-state="docs" data-date="2026-12-10">
+        <div class="entry-top">
+          <div class="entry-meta">
+            <span class="date-pill">2026-12-10 09:02</span>
+            <span class="state-pill docs">Commit</span>
+            <span class="commit-pill">80a9437</span>
+          </div>
+        </div>
+        <h2>저장소 초기 커밋 보완 (<code>first commit</code>)</h2>
+        <p class="entry-summary">저장소 원격 푸시 및 브랜치 초기화 단계에서 <code>README.md</code> 헤더를 보완했습니다.</p>
+        <ul class="changes">
+          <li data-kind="docs">
+            <span class="chg-tag docs">문서</span>
+            <span><code>README.md</code> 초기 저장소 메타라인 추가</span>
+          </li>
+        </ul>
+        <details class="files">
+          <summary>관련 파일 1개 보기</summary>
+          <div class="file-chips">
+            <code>README.md</code>
+          </div>
+        </details>
+      </article>
+
+      <!-- Entry 1: Commit bfdb368 -->
+      <article class="entry" data-state="release" data-date="2026-12-09">
+        <div class="entry-top">
+          <div class="entry-meta">
+            <span class="date-pill">2026-12-09 18:14</span>
+            <span class="state-pill release">Initial MVP</span>
+            <span class="commit-pill">bfdb368</span>
+          </div>
+        </div>
+        <h2>도담이 최초 MVP 구현 — 실시간 회의 도식 · 범용 결과 보드 · UI 목업 · 3인 가상 회의</h2>
+        <p class="entry-summary">
+          도담이 웹 앱의 전체 기반(React 19 + Astryx 시안 4 UI + Express 5 + Claude CLI stream-json)을 최초 구축하고
+          도담이 새싹 로봇 캐릭터와 화면 시안 5종을 확정했습니다.
+        </p>
+        <ul class="changes">
+          <li data-kind="added">
+            <span class="chg-tag added">추가</span>
+            <span><strong>회의 화면 시안 4(Astryx) 및 도식 3모드</strong> — 범용 결과 보드(<code>ResultBoard.tsx</code>, <code>resultState.ts</code>), 안건별 칸반(<code>KanbanBoard.tsx</code>), React Flow 노드 그래프(<code>Meeting.tsx</code>, <code>MeetingNode.tsx</code>, <code>layout.ts</code>), 근거 자막 추적(<code>evidence.ts</code>, <code>TranscriptList.tsx</code>)</span>
+          </li>
+          <li data-kind="added">
+            <span class="chg-tag added">추가</span>
+            <span><strong>Claude CLI 스트리밍 연동 및 계정 관리</strong> — <code>claudeSession.ts</code>, <code>claudeAi.ts</code>, <code>claudeAuth.ts</code>, <code>mockAi.ts</code>, <code>ClaudeAuthBox.tsx</code>, 한도 초과 대응 <code>RateLimitModal</code></span>
+          </li>
+          <li data-kind="added">
+            <span class="chg-tag added">추가</span>
+            <span><strong>호출어 감지 · 방향성 점검 · grill-me 결론 카드</strong> — <code>wake.ts</code>, <code>SuggestPanel.tsx</code>(<code>DirectionStrip</code>, <code>CheckInlineDock</code>, <code>ConclusionInlineDock</code>), <code>Modals.tsx</code>(<code>ConclusionModal</code>, <code>NodeEditModal</code>)</span>
+          </li>
+          <li data-kind="added">
+            <span class="chg-tag added">추가</span>
+            <span><strong>UI 목업 시트 &amp; 생성기</strong> — <code>MockupSheet.tsx</code>, <code>PanelResizer.tsx</code>, <code>astryxGenerator.ts</code>, <code>claudeGenerator.ts</code>, <code>templateGenerator.ts</code>, <code>scripts/build-astryx-ref.mjs</code></span>
+          </li>
+          <li data-kind="added">
+            <span class="chg-tag added">추가</span>
+            <span><strong>참고 프로젝트 · UI/UX 사전 분석 · 이어서 하기 · 저장</strong> — <code>project.ts</code>, <code>uiAnalyze.ts</code>, <code>storage.ts</code>, <code>ProjectPicker.tsx</code>, git 브랜치 자동 생성(<code>feature/dodam-*</code>)</span>
+          </li>
+          <li data-kind="added">
+            <span class="chg-tag added">추가</span>
+            <span><strong>3인 AI 가상 회의 시뮬레이션</strong> — <code>simulate.ts</code>(이탈리아 7박 9일 여행 · 애견 온라인 쇼핑몰 · 사용자 지정)</span>
+          </li>
+          <li data-kind="added">
+            <span class="chg-tag added">추가</span>
+            <span><strong>도담이 캐릭터("새싹 로봇") &amp; 디자인 시안 5종</strong> — <code>public/dodami/*.gif|png</code>, <code>docs/dodami-character.md</code>, <code>designs/index.html</code>, <code>preview4.html</code>, <code>result-demo.html</code></span>
+          </li>
+        </ul>
+        <details class="files">
+          <summary>초기 구현 규모: 95개 파일 (15,877줄)</summary>
+          <div class="file-chips">
+            <code>shared/types.ts</code>
+            <code>server/index.ts</code>
+            <code>server/claudeSession.ts</code>
+            <code>server/claudeAi.ts</code>
+            <code>server/claudeAuth.ts</code>
+            <code>server/project.ts</code>
+            <code>server/uiAnalyze.ts</code>
+            <code>server/simulate.ts</code>
+            <code>server/storage.ts</code>
+            <code>src/components/StartScreen.tsx</code>
+            <code>src/components/Meeting.tsx</code>
+            <code>src/components/Modals.tsx</code>
+            <code>src/components/v4/ResultBoard.tsx</code>
+            <code>src/components/v4/KanbanBoard.tsx</code>
+            <code>src/components/v4/MockupSheet.tsx</code>
+            <code>src/components/v4/Dodami.tsx</code>
+            <code>docs/dodami-character.md</code>
+            <code>designs/index.html</code>
+          </div>
+        </details>
+      </article>
+    </div>
+
+    <div class="empty-msg" id="emptyMsg">조건에 맞는 변경 이력이 없습니다.</div>
+
+    <div class="policy">
+      <strong>📌 설명서 · 히스토리 유지 관리 원칙 (AGENTS.md 연동)</strong>
+      <ul>
+        <li>기능·UI·API·설정·스크립트가 <strong>추가·수정·삭제</strong>되면 <code>docs/manual.html</code>은 항상 <strong>최신 상태만</strong> 남도록 즉시 갱신합니다.</li>
+        <li>변경 내역은 <code>docs/history.html</code>의 타임라인 최상단(<code>HISTORY-ENTRIES-START</code> 아래)에 날짜·유형(<code>추가/수정/삭제/문서</code>)·영향 파일과 함께 누적 기록합니다.</li>
+        <li>과거 히스토리 항목은 임의로 삭제하거나 덮어쓰지 않고 시간 흐름을 보존합니다.</li>
+      </ul>
+    </div>
+
+    <footer class="doc-footer">
+      도담이 (Dodam-i) 변경 히스토리 · <a href="manual.html">최신 설명서 (docs/manual.html)</a>
+    </footer>
+  </div>
+
+  <script>
+    // 1. file:// 및 Vite http:// 환경 모두에서 public/ 에셋 경로 자동 보정
+    (function resolvePublicAssets() {
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
+      document.querySelectorAll('[data-public-asset]').forEach((el) => {
+        const asset = reduced && el.dataset.staticAsset ? el.dataset.staticAsset : el.dataset.publicAsset;
+        const nextUrl = isHttp ? '/' + asset : '../public/' + asset;
+        if (el.tagName === 'LINK') el.href = nextUrl;
+        else if (el.tagName === 'IMG') el.src = nextUrl;
+      });
+    })();
+
+    // 2. 통계 자동 계산
+    (function computeStats() {
+      const entries = [...document.querySelectorAll('article.entry')];
+      const items = [...document.querySelectorAll('.changes li')];
+      const counts = { added: 0, changed: 0, removed: 0, docs: 0 };
+      items.forEach((li) => {
+        const k = li.dataset.kind;
+        if (k in counts) counts[k]++;
+      });
+      document.getElementById('statEntries').textContent = `${entries.length}건`;
+      document.getElementById('statItems').textContent = `${items.length}개`;
+      document.getElementById('statBreakdown').textContent =
+        `추가 ${counts.added} · 수정 ${counts.changed} · 삭제 ${counts.removed} · 문서 ${counts.docs}`;
+    })();
+
+    // 3. 유형 필터 + 키워드 검색
+    (function initFilterAndSearch() {
+      let activeFilter = 'all';
+      const buttons = [...document.querySelectorAll('.filter-btn')];
+      const searchInput = document.getElementById('historySearch');
+      const entries = [...document.querySelectorAll('article.entry')];
+      const emptyMsg = document.getElementById('emptyMsg');
+
+      function apply() {
+        const q = searchInput.value.trim().toLowerCase();
+        let shown = 0;
+        entries.forEach((entry) => {
+          const lis = [...entry.querySelectorAll('.changes li')];
+          const hasKind = activeFilter === 'all' || lis.some((li) => li.dataset.kind === activeFilter);
+          const hasQuery = !q || entry.textContent.toLowerCase().includes(q);
+          const visible = hasKind && hasQuery;
+          entry.classList.toggle('hidden', !visible);
+          lis.forEach((li) => {
+            const matchKind = activeFilter === 'all' || li.dataset.kind === activeFilter;
+            li.classList.toggle('dimmed', !matchKind);
+          });
+          if (visible) shown++;
+        });
+        emptyMsg.style.display = shown ? 'none' : 'block';
+      }
+
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeFilter = btn.dataset.filter;
+          buttons.forEach((b) => b.classList.toggle('active', b === btn));
+          apply();
+        });
+      });
+      searchInput.addEventListener('input', apply);
+    })();
+
+    // 4. 관련 파일 모두 펼치기 / 접기
+    (function initToggleFiles() {
+      const btn = document.getElementById('toggleFilesBtn');
+      let open = false;
+      btn.addEventListener('click', () => {
+        open = !open;
+        document.querySelectorAll('details.files').forEach((d) => { d.open = open; });
+        btn.textContent = open ? '영향 파일 모두 접기' : '영향 파일 모두 펼치기';
+      });
+    })();
+  </script>
+</body>
+</html>

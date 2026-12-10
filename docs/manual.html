@@ -1,0 +1,1612 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="../public/favicon.png" data-public-asset="favicon.png" />
+  <title>도담이 (Dodam-i) 설명서 · 최신 상태</title>
+  <style>
+    :root {
+      --brand: #16a34a;
+      --brand-dark: #15803d;
+      --brand-deep: #1d5b26;
+      --brand-soft: #ecfdf5;
+      --brand-border: #bbf7d0;
+      --sprout: #7cb92c;
+      --cream: #f5f0ec;
+      --cream-band: #e9cca1;
+
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-muted: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+
+      --text: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --blue-bg: #eff6ff;
+      --blue-fg: #1d4ed8;
+      --blue-bd: #bfdbfe;
+      --amber-bg: #fffbeb;
+      --amber-fg: #b45309;
+      --amber-bd: #fde68a;
+      --rose-bg: #fff1f2;
+      --rose-fg: #be123c;
+      --rose-bd: #fecdd3;
+      --teal-bg: #f0fdfa;
+      --teal-fg: #0f766e;
+      --teal-bd: #99f6e4;
+      --indigo-bg: #eef2ff;
+      --indigo-fg: #4338ca;
+      --indigo-bd: #c7d2fe;
+
+      --radius: 14px;
+      --radius-sm: 8px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.06);
+      --toc-w: 256px;
+      --nav-h: 62px;
+      --font-sans: "Pretendard Variable", "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", "D2Coding", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: calc(var(--nav-h) + 20px); }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.68;
+      font-size: 15px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--brand-dark); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.875em;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 6px;
+      color: #0f172a;
+    }
+
+    /* ── Top Navigation ── */
+    .topnav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: var(--nav-h);
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 17px;
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .brand img { width: 34px; height: 34px; display: block; }
+    .brand-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--brand-soft);
+      color: var(--brand-deep);
+      border: 1px solid var(--brand-border);
+    }
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-muted);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .nav-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 7px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      transition: all 0.15s ease;
+    }
+    .nav-tab:hover { color: var(--text); text-decoration: none; }
+    .nav-tab.active {
+      background: var(--surface);
+      color: var(--brand-deep);
+      box-shadow: var(--shadow-sm);
+    }
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .search-box input {
+      width: 220px;
+      padding: 7px 12px 7px 32px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      font-size: 13.5px;
+      font-family: inherit;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s, width 0.2s, box-shadow 0.15s;
+    }
+    .search-box input:focus {
+      border-color: var(--brand);
+      width: 260px;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
+    }
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      color: var(--text-muted);
+      font-size: 13px;
+      pointer-events: none;
+    }
+    .search-count {
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .btn-ghost {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .btn-ghost:hover { background: var(--surface-muted); color: var(--text); }
+
+    /* ── Page Shell ── */
+    .shell {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: var(--toc-w) minmax(0, 1fr);
+      gap: 28px;
+      padding: 28px 24px 72px;
+    }
+
+    /* ── Sticky TOC Sidebar ── */
+    .toc {
+      position: sticky;
+      top: calc(var(--nav-h) + 20px);
+      align-self: start;
+      max-height: calc(100vh - var(--nav-h) - 40px);
+      overflow-y: auto;
+      padding-right: 8px;
+    }
+    .toc-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin: 0 0 10px 10px;
+    }
+    .toc ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .toc a {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      border-left: 2.5px solid transparent;
+      transition: all 0.14s ease;
+    }
+    .toc a:hover {
+      background: var(--surface);
+      color: var(--text);
+      text-decoration: none;
+    }
+    .toc a.active {
+      background: var(--brand-soft);
+      color: var(--brand-deep);
+      font-weight: 700;
+      border-left-color: var(--brand);
+    }
+    .toc-num {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      min-width: 18px;
+    }
+    .toc-meta {
+      margin-top: 18px;
+      padding: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+    .toc-meta strong { color: var(--text); display: block; margin-bottom: 4px; }
+    .toc-meta .row { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed var(--border); }
+    .toc-meta .row:last-child { border-bottom: none; }
+
+    /* ── Main Content ── */
+    main {
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      min-width: 0;
+    }
+
+    /* ── Hero ── */
+    .hero {
+      background: linear-gradient(135deg, #ffffff 0%, #f0fdf4 65%, #ecfdf5 100%);
+      border: 1px solid var(--brand-border);
+      border-radius: 20px;
+      padding: 32px 34px;
+      box-shadow: var(--shadow-md);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 24px;
+      align-items: center;
+    }
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--brand-deep);
+      background: #ffffff;
+      border: 1px solid var(--brand-border);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .dot-live {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--brand);
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.22);
+    }
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: 30px;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0 0 18px;
+      color: var(--text-secondary);
+      font-size: 15.5px;
+      max-width: 68ch;
+    }
+    .hero-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .hero-mascot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px 20px;
+      box-shadow: var(--shadow-sm);
+    }
+    .hero-mascot img { width: 112px; height: 112px; display: block; }
+    .hero-mascot span { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+
+    /* ── Sections ── */
+    section.doc-sec {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 30px;
+      box-shadow: var(--shadow-sm);
+    }
+    section.doc-sec.search-dim { opacity: 0.28; }
+    section.doc-sec.search-hit { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.1); }
+    .sec-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+      margin-bottom: 20px;
+    }
+    .sec-head h2 {
+      margin: 0;
+      font-size: 21px;
+      letter-spacing: -0.015em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sec-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--brand-soft);
+      color: var(--brand-deep);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .sec-tag {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+    h3 {
+      margin: 22px 0 10px;
+      font-size: 16.5px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    h3:first-of-type { margin-top: 8px; }
+    p { margin: 0 0 12px; }
+    ul, ol { margin: 0 0 14px; padding-left: 20px; }
+    li { margin-bottom: 5px; }
+
+    /* ── Badges / Pills ── */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .pill.green { background: var(--brand-soft); color: var(--brand-deep); border-color: var(--brand-border); }
+    .pill.blue { background: var(--blue-bg); color: var(--blue-fg); border-color: var(--blue-bd); }
+    .pill.amber { background: var(--amber-bg); color: var(--amber-fg); border-color: var(--amber-bd); }
+    .pill.rose { background: var(--rose-bg); color: var(--rose-fg); border-color: var(--rose-bd); }
+    .pill.teal { background: var(--teal-bg); color: var(--teal-fg); border-color: var(--teal-bd); }
+    .pill.indigo { background: var(--indigo-bg); color: var(--indigo-fg); border-color: var(--indigo-bd); }
+    .pill.gray { background: var(--surface-muted); color: var(--text-secondary); border-color: var(--border); }
+
+    /* ── Grids & Cards ── */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+
+    .card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .card.white { background: var(--surface); }
+    .card.accent { background: var(--brand-soft); border-color: var(--brand-border); }
+    .card-title {
+      font-weight: 700;
+      font-size: 15px;
+      margin: 0 0 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card p { font-size: 13.5px; color: var(--text-secondary); margin: 0 0 8px; }
+    .card p:last-child { margin-bottom: 0; }
+    .card ul { font-size: 13.5px; color: var(--text-secondary); margin: 6px 0 0; }
+
+    /* ── Callouts ── */
+    .callout {
+      border-radius: 10px;
+      padding: 13px 16px;
+      margin: 14px 0;
+      font-size: 13.8px;
+      border-left: 4px solid var(--brand);
+      background: var(--brand-soft);
+      color: #14532d;
+    }
+    .callout.info { border-left-color: #2563eb; background: var(--blue-bg); color: #1e3a8a; }
+    .callout.warn { border-left-color: #d97706; background: var(--amber-bg); color: #78350f; }
+    .callout strong { display: inline-block; margin-right: 4px; }
+
+    /* ── Tables ── */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin: 12px 0 16px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.8px;
+      background: var(--surface);
+    }
+    th, td {
+      padding: 10px 13px;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      background: var(--surface-muted);
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      font-size: 13px;
+    }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: #fafcfb; }
+
+    /* ── Code Blocks ── */
+    .code-wrap {
+      position: relative;
+      margin: 10px 0 16px;
+    }
+    pre {
+      margin: 0;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 15px 18px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    pre code {
+      background: transparent;
+      border: none;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.22); }
+
+    /* ── Architecture SVG Container ── */
+    .diagram-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      overflow-x: auto;
+      margin: 12px 0 16px;
+    }
+    .diagram-box svg { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+
+    /* ── Character Mood Cards & Swatches ── */
+    .mood-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 10px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .mood-card img { width: 72px; height: 72px; object-fit: contain; }
+    .mood-card .mood-name { font-weight: 700; font-size: 13.5px; }
+    .mood-card .mood-code { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted); }
+    .mood-card .mood-desc { font-size: 12px; color: var(--text-secondary); line-height: 1.45; }
+
+    .swatch-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 16px; }
+    .swatch {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      font-size: 12.5px;
+    }
+    .swatch-chip {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      flex-shrink: 0;
+    }
+    .model-sheet {
+      width: 100%;
+      max-width: 680px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      cursor: zoom-in;
+      display: block;
+      margin: 12px 0;
+    }
+
+    /* ── Collapsible Details ── */
+    details {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      background: var(--bg);
+      margin-bottom: 10px;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: "▾"; color: var(--text-muted); transition: transform 0.15s; }
+    details[open] summary::after { transform: rotate(180deg); }
+    details[open] summary { margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+
+    /* ── Lightbox ── */
+    dialog.lightbox {
+      padding: 0;
+      border: none;
+      background: transparent;
+      max-width: 94vw;
+      max-height: 94vh;
+    }
+    dialog.lightbox::backdrop { background: rgba(15, 23, 42, 0.78); }
+    dialog.lightbox img {
+      max-width: 94vw;
+      max-height: 90vh;
+      border-radius: 12px;
+      display: block;
+      cursor: zoom-out;
+    }
+
+    /* ── Footer ── */
+    footer.doc-footer {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      padding: 12px 0 0;
+      border-top: 1px solid var(--border);
+    }
+
+    @media (max-width: 1024px) {
+      .shell { grid-template-columns: 1fr; }
+      .toc { position: static; max-height: none; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+      .toc ul { flex-direction: row; flex-wrap: wrap; }
+      .grid-4, .grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 720px) {
+      .topnav { flex-wrap: wrap; height: auto; padding: 12px 16px; }
+      .hero { grid-template-columns: 1fr; padding: 24px 20px; }
+      section.doc-sec { padding: 20px 18px; }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .search-box input { width: 160px; }
+    }
+    @media print {
+      .topnav, .toc, .copy-btn { display: none !important; }
+      .shell { display: block; padding: 0; }
+      section.doc-sec { break-inside: avoid; box-shadow: none; border: 1px solid #cbd5e1; margin-bottom: 16px; }
+      body { background: #fff; }
+    }
+  </style>
+</head>
+<body>
+  <!-- ── Top Navigation ── -->
+  <header class="topnav">
+    <div class="brand">
+      <img src="../public/dodami/listening.gif" data-public-asset="dodami/listening.gif" data-static-asset="dodami/listening.png" alt="도담이" />
+      <span>도담이 설명서</span>
+      <span class="brand-badge">최신 상태 · 2026-12-10</span>
+    </div>
+
+    <nav class="nav-tabs" aria-label="문서 전환">
+      <a class="nav-tab active" href="manual.html">📘 설명서 (최신)</a>
+      <a class="nav-tab" href="history.html">🕒 변경 히스토리</a>
+    </nav>
+
+    <div class="nav-right">
+      <div class="search-box">
+        <span class="search-icon" aria-hidden="true">🔍</span>
+        <input id="docSearch" type="search" placeholder="기능·API·설정 검색…" aria-label="설명서 검색" />
+      </div>
+      <span id="searchCount" class="search-count" aria-live="polite"></span>
+      <button class="btn-ghost" type="button" onclick="window.print()">인쇄 / PDF</button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <!-- ── Sticky Sidebar TOC ── -->
+    <aside class="toc" aria-label="목차">
+      <p class="toc-title">목차</p>
+      <ul id="tocList">
+        <li><a href="#overview"><span class="toc-num">01</span>개요 &amp; 전체 흐름</a></li>
+        <li><a href="#quickstart"><span class="toc-num">02</span>설치 · 실행 · 스크립트</a></li>
+        <li><a href="#ai-engines"><span class="toc-num">03</span>AI 엔진 · 모델 · 계정</a></li>
+        <li><a href="#inputs"><span class="toc-num">04</span>입력 방식 4종 &amp; 회의방</a></li>
+        <li><a href="#workspace"><span class="toc-num">05</span>회의 화면 &amp; 도식 3모드</a></li>
+        <li><a href="#wake-check"><span class="toc-num">06</span>호출어 · 점검 · 결론 카드</a></li>
+        <li><a href="#mockups"><span class="toc-num">07</span>UI 목업 시스템 (18종 양식)</a></li>
+        <li><a href="#project-save"><span class="toc-num">08</span>참고 프로젝트 · UI 분석 · 저장</a></li>
+        <li><a href="#stt-local"><span class="toc-num">09</span>로컬 STT · 사전 등록 · 보정</a></li>
+        <li><a href="#character"><span class="toc-num">10</span>도담이 캐릭터 &amp; 디자인</a></li>
+        <li><a href="#reference"><span class="toc-num">11</span>API · 환경 변수 · 폴더 구조</a></li>
+      </ul>
+
+      <div class="toc-meta">
+        <strong>현재 문서 기준</strong>
+        <div class="row"><span>앱 버전</span><code>0.1.0</code></div>
+        <div class="row"><span>최종 갱신</span><code>2026-12-10</code></div>
+        <div class="row"><span>기준 브랜치</span><code>feature/whisper-diarization</code></div>
+        <div class="row"><span>변경 이력</span><a href="history.html">history.html →</a></div>
+      </div>
+    </aside>
+
+    <!-- ── Main Manual Body ── -->
+    <main>
+      <!-- Hero -->
+      <div class="hero">
+        <div>
+          <div class="hero-eyebrow">
+            <span class="dot-live"></span>
+            Live Manual · 추가·수정·삭제 시 최신 상태 유지
+          </div>
+          <h1>도담이 (Dodam-i) 사용 및 시스템 설명서</h1>
+          <p>
+            회의를 실시간으로 듣고(채팅 · 마이크 · 녹취 재생 · AI 가상 회의) 핵심을 <strong>결과 보드 · 안건별 칸반 · 노드 그래프</strong>로
+            시각화하며, 목표 이탈 여부를 점검하고, <strong>Astryx 기반 UI 목업</strong>을 즉시 생성·수정하고,
+            <strong>grill-me 방식 결정 카드</strong>로 결론과 할 일까지 마무리하는 회의 보조 웹 애플리케이션입니다.
+          </p>
+          <div class="hero-chips">
+            <span class="pill green">React 19 + Astryx UI</span>
+            <span class="pill blue">Claude · Gemini(agy) · Gemini CLI</span>
+            <span class="pill teal">로컬 STT + 화자 분리 + 성문 등록</span>
+            <span class="pill indigo">다인 채팅 회의방 (SSE)</span>
+            <span class="pill amber">참고 프로젝트 &amp; UI/UX 사전 분석</span>
+          </div>
+        </div>
+        <div class="hero-mascot">
+          <img src="../public/dodami/body.gif" data-public-asset="dodami/body.gif" data-static-asset="dodami/body.png" alt="도담이 전신 캐릭터" />
+          <span>새싹 로봇 · 도담이</span>
+        </div>
+      </div>
+
+      <!-- 01. 개요 -->
+      <section class="doc-sec" id="overview">
+        <div class="sec-head">
+          <h2><span class="sec-num">01</span>개요 &amp; 전체 흐름</h2>
+          <span class="sec-tag">Architecture Overview</span>
+        </div>
+        <p>
+          <strong>도담이</strong>("도담도담 — 탈 없이 무럭무럭 자라는 모양")는 회의가 산으로 가지 않고 명확한 합의와 실행 항목으로 자라도록
+          돕는 로컬 퍼스트 회의 도구입니다. 별도의 클라우드 서버에 회의록을 저장하지 않고, 로컬 Express API 서버(<code>127.0.0.1:8787</code>)가
+          PC에 설치·로그인된 AI CLI 및 선택적 로컬 음성 인식(WSL GPU) 파이프라인과 직접 통신합니다.
+        </p>
+
+        <div class="diagram-box" aria-label="도담이 전체 시스템 흐름도">
+          <svg viewBox="0 0 920 260" width="920" height="260" role="img" aria-label="입력 소스에서 Express 서버, AI/STT 엔진을 거쳐 회의 화면과 저장 파일로 이어지는 구조">
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M0 1 L9 5 L0 9 Z" fill="#64748b" />
+              </marker>
+              <marker id="arrG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M0 1 L9 5 L0 9 Z" fill="#16a34a" />
+              </marker>
+            </defs>
+
+            <!-- Col 1: Inputs -->
+            <rect x="14" y="16" width="188" height="228" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+            <text x="108" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">입력 소스 (4종)</text>
+            <rect x="28" y="54" width="160" height="36" rx="8" fill="#eef2ff" stroke="#c7d2fe" />
+            <text x="108" y="76" text-anchor="middle" font-size="12" font-weight="600" fill="#3730a3">💬 채팅 · 다인 회의방</text>
+            <rect x="28" y="98" width="160" height="36" rx="8" fill="#f0fdfa" stroke="#99f6e4" />
+            <text x="108" y="120" text-anchor="middle" font-size="12" font-weight="600" fill="#0f766e">🎙️ 마이크 (3종 엔진)</text>
+            <rect x="28" y="142" width="160" height="36" rx="8" fill="#f8fafc" stroke="#cbd5e1" />
+            <text x="108" y="164" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">▶️ 녹취 대본 재생</text>
+            <rect x="28" y="186" width="160" height="36" rx="8" fill="#fffbeb" stroke="#fde68a" />
+            <text x="108" y="208" text-anchor="middle" font-size="12" font-weight="600" fill="#92400e">🤖 AI 가상 회의 (3인)</text>
+
+            <!-- Col 2: Server -->
+            <rect x="242" y="16" width="212" height="228" rx="14" fill="#ecfdf5" stroke="#86efac" stroke-width="1.5" />
+            <text x="348" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="#14532d">도담이 서버 (:8787)</text>
+            <text x="348" y="58" text-anchor="middle" font-size="11" fill="#166534">Express 5 · 127.0.0.1</text>
+            <rect x="256" y="72" width="184" height="34" rx="8" fill="#ffffff" stroke="#bbf7d0" />
+            <text x="348" y="93" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0f172a">NDJSON 스트리밍 · SSE 회의방</text>
+            <rect x="256" y="114" width="184" height="34" rx="8" fill="#ffffff" stroke="#bbf7d0" />
+            <text x="348" y="135" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0f172a">참고 프로젝트 · UI 사전 분석</text>
+            <rect x="256" y="156" width="184" height="34" rx="8" fill="#ffffff" stroke="#bbf7d0" />
+            <text x="348" y="177" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0f172a">목업 생성기 · 문맥 보정 가드</text>
+            <rect x="256" y="198" width="184" height="34" rx="8" fill="#ffffff" stroke="#bbf7d0" />
+            <text x="348" y="219" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0f172a">STT WebSocket 브리지 · 저장</text>
+
+            <!-- Col 3: Backends -->
+            <rect x="494" y="16" width="194" height="112" rx="14" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5" />
+            <text x="591" y="38" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">AI CLI 세션 (4모드)</text>
+            <text x="591" y="60" text-anchor="middle" font-size="11.5" fill="#1d4ed8">Claude CLI (stream-json)</text>
+            <text x="591" y="79" text-anchor="middle" font-size="11.5" fill="#1d4ed8">Antigravity agy (Gemini 4)</text>
+            <text x="591" y="98" text-anchor="middle" font-size="11.5" fill="#1d4ed8">Gemini CLI (API Key/OAuth)</text>
+            <text x="591" y="116" text-anchor="middle" font-size="11" fill="#475569">모의 AI (오프라인 테스트)</text>
+
+            <rect x="494" y="140" width="194" height="104" rx="14" fill="#f0fdfa" stroke="#5eead4" stroke-width="1.5" />
+            <text x="591" y="162" text-anchor="middle" font-size="12.5" font-weight="700" fill="#115e59">로컬 STT (WSL GPU)</text>
+            <text x="591" y="183" text-anchor="middle" font-size="11.5" fill="#0f766e">stt/server.py (:8766)</text>
+            <text x="591" y="201" text-anchor="middle" font-size="11" fill="#334155">Silero VAD · faster-whisper</text>
+            <text x="591" y="218" text-anchor="middle" font-size="11" fill="#334155">Sortformer · 성문 임베딩</text>
+            <text x="591" y="234" text-anchor="middle" font-size="10.5" fill="#64748b">+ WLK (:8765) 기존 호환</text>
+
+            <!-- Col 4: Outputs -->
+            <rect x="726" y="16" width="180" height="228" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
+            <text x="816" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">화면 &amp; 산출물</text>
+            <rect x="738" y="54" width="156" height="36" rx="8" fill="#ecfdf5" stroke="#bbf7d0" />
+            <text x="816" y="76" text-anchor="middle" font-size="12" font-weight="600" fill="#14532d">📊 결과 · 카드 · 그래프</text>
+            <rect x="738" y="98" width="156" height="36" rx="8" fill="#eff6ff" stroke="#bfdbfe" />
+            <text x="816" y="120" text-anchor="middle" font-size="12" font-weight="600" fill="#1e40af">🎨 Astryx / Tailwind 목업</text>
+            <rect x="738" y="142" width="156" height="36" rx="8" fill="#fffbeb" stroke="#fde68a" />
+            <text x="816" y="164" text-anchor="middle" font-size="12" font-weight="600" fill="#92400e">🧭 점검 · 🏁 결정 카드</text>
+            <rect x="738" y="186" width="156" height="36" rx="8" fill="#f8fafc" stroke="#cbd5e1" />
+            <text x="816" y="208" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">💾 MD · JSON · PNG · HTML</text>
+
+            <!-- Arrows -->
+            <line x1="202" y1="130" x2="240" y2="130" stroke="#16a34a" stroke-width="2" marker-end="url(#arrG)" />
+            <line x1="454" y1="74" x2="492" y2="74" stroke="#64748b" stroke-width="1.8" marker-end="url(#arr)" />
+            <line x1="454" y1="190" x2="492" y2="190" stroke="#64748b" stroke-width="1.8" marker-end="url(#arr)" />
+            <line x1="688" y1="130" x2="724" y2="130" stroke="#16a34a" stroke-width="2" marker-end="url(#arrG)" />
+          </svg>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-title">실시간 시각화 &amp; 근거 추적</div>
+            <p>발언이 쌓이면 30초 간격(또는 호출 즉시) 도식이 갱신됩니다. 카드·결과 항목을 클릭하면 근거가 된 실제 발언 자막으로 바로 이동합니다.</p>
+          </div>
+          <div class="card">
+            <div class="card-title">방향 점검 &amp; 결정 카드</div>
+            <p>목표 이탈·반복 논쟁·정체를 감지해 되묻고, 회의 마무리에는 선택지·추천안 기반 결정 카드로 합의와 담당자별 할 일을 확정합니다.</p>
+          </div>
+          <div class="card">
+            <div class="card-title">즉석 UI 목업 &amp; 프로젝트 연동</div>
+            <p>참고 프로젝트의 기존 UI/UX 화면과 git 브랜치를 읽은 뒤, Astryx 양식/자유형/Tailwind로 동작하는 인터랙티브 목업을 실시간 생성·수정합니다.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 02. 설치 · 실행 · 스크립트 -->
+      <section class="doc-sec" id="quickstart">
+        <div class="sec-head">
+          <h2><span class="sec-num">02</span>설치 · 실행 · 스크립트</h2>
+          <span class="sec-tag">Quick Start</span>
+        </div>
+
+        <h3>기본 실행</h3>
+        <div class="code-wrap">
+          <button class="copy-btn" type="button">복사</button>
+          <pre><code>npm install
+npm run dev</code></pre>
+        </div>
+        <p>
+          브라우저(Chrome 또는 Edge 권장)에서 <a href="http://localhost:5173" target="_blank" rel="noopener">http://localhost:5173</a> 을 엽니다.
+          Vite 개발 서버(<code>5173</code>)와 Express API 서버(<code>127.0.0.1:8787</code>)가 <code>concurrently</code>로 함께 실행됩니다.
+        </p>
+
+        <h3>사내망 공유 모드 (다인 채팅 회의방)</h3>
+        <div class="code-wrap">
+          <button class="copy-btn" type="button">복사</button>
+          <pre><code>$env:DODAMI_SHARE="1"; npm run dev</code></pre>
+        </div>
+        <div class="callout info">
+          <strong>보안 경계:</strong> <code>DODAMI_SHARE=1</code>일 때 Vite만 사내망 인터페이스로 열리고, Express API 서버는 항상 <code>127.0.0.1</code>에만 바인딩됩니다.
+          진행자 외 외부 IP(<code>x-forwarded-for</code>)는 회의방 조회·SSE 수신·채팅 전송 API(<code>/api/room/:id</code>, <code>/events</code>, <code>/chat</code>)만 허용되며,
+          폴더 탐색·AI 설정·저장 등 관리 API는 <code>403</code>으로 차단됩니다.
+        </div>
+
+        <h3>npm 스크립트 목록</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>명령어</th><th>역할</th><th>비고</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>npm run dev</code></td><td>API 서버 + 웹 개발 서버 동시 실행</td><td><code>:8787</code> + <code>:5173</code></td></tr>
+              <tr><td><code>npm run dev:server</code></td><td>Express 서버만 단독 실행 (<code>tsx watch</code>)</td><td><code>server/index.ts</code></td></tr>
+              <tr><td><code>npm run dev:web</code></td><td>Vite 프론트엔드만 단독 실행</td><td><code>vite.config.ts</code></td></tr>
+              <tr><td><code>npm run build</code></td><td>TypeScript 타입 검사 후 프로덕션 번들 빌드</td><td><code>tsc --noEmit &amp;&amp; vite build</code></td></tr>
+              <tr><td><code>npm run typecheck</code></td><td>TypeScript 정적 타입 검사</td><td><code>tsc --noEmit</code></td></tr>
+              <tr><td><code>npm run test:refine</code></td><td>문맥 보정 가드(숫자·부정·이름·수량) 단위 테스트</td><td>녹음·AI 호출 불필요</td></tr>
+              <tr><td><code>npm run test:stt</code></td><td>로컬 STT 서버 스모크 테스트 (<code>-- --sample [--bridge]</code>)</td><td>WSL STT 서버 실행 필요</td></tr>
+              <tr><td><code>npm run test:whisper</code></td><td>WhisperLiveKit 스모크 테스트 (<code>-- --sample</code>)</td><td>WLK 서버 실행 필요</td></tr>
+              <tr><td><code>npm run test:stt-bench</code></td><td>모델·화자 분리 CER/WER/RTF/DER 벤치마크</td><td>실제 녹음·정답 파일 지원</td></tr>
+              <tr><td><code>npm run stt:draft</code></td><td>녹음 파일에서 벤치마크용 정답 초안(<code>.md</code>) 생성 및 변환</td><td><code>stt/draft.py</code> 래퍼</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>내장 미리보기 · 데모 페이지</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>경로</th><th>설명</th></tr></thead>
+            <tbody>
+              <tr><td><code>http://localhost:5173/</code></td><td>도담이 메인 앱 (시작 화면 / 회의 화면 / 초대 참여 화면)</td></tr>
+              <tr><td><code>http://localhost:5173/preview4.html</code></td><td>시안 4 UI 컴포넌트 독립 미리보기 (서버·AI 호출 없음, 샘플 그래프/목업/자막)</td></tr>
+              <tr><td><code>http://localhost:5173/result-demo.html</code></td><td>실시간 범용 결과 보드 프로토타입 데모 (<code>src/demo/ResultDemo.tsx</code>)</td></tr>
+              <tr><td><code>designs/index.html</code></td><td>화면 디자인 시안 5종 비교 갤러리 (Codex 생성)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 03. AI 엔진 · 모델 · 계정 -->
+      <section class="doc-sec" id="ai-engines">
+        <div class="sec-head">
+          <h2><span class="sec-num">03</span>AI 엔진 · 모델 · 계정 연결</h2>
+          <span class="sec-tag">Multi-Provider CLI</span>
+        </div>
+        <p>
+          시작 화면의 <strong>AI</strong> 섹션에서 4가지 모드 중 하나를 선택합니다. 실제 AI 모드는 공통 세션 추상화(<code>server/cliSession.ts</code>)를 통해
+          로컬 CLI를 <code>stream-json</code> 비대화형 스트리밍으로 실행하며, <strong>진행 중 도식 모델</strong>과 <strong>결론·목업 모델</strong>을 분리해 지정할 수 있습니다.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>AI 엔진 (<code>aiMode</code>)</th><th>인증 방식 (웹 UI 내장)</th><th>지원 모델 선택지</th><th>기본 모델 (진행 / 결론·목업)</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Claude CLI</strong><br><code>claude</code></td>
+                <td>로컬 Claude Code CLI 로그인 상태 확인, 이메일 지정 로그인, 계정 전환, 로그아웃, 인증 코드 제출</td>
+                <td><code>haiku</code>(가장 빠름), <code>sonnet</code>(균형), <code>opus</code>(가장 똑똑함)</td>
+                <td><code>sonnet</code> / <code>opus</code></td>
+              </tr>
+              <tr>
+                <td><strong>Gemini (agy)</strong><br><code>agy</code></td>
+                <td>개인 Google 계정 로그인(API 키·유료 GCP 불필요). <code>agy usage</code>로 5시간/주간 잔여 할당량 표시, 인터랙티브 로그인 터미널 열기 지원</td>
+                <td><code>gemini-4-carbon-low</code>, <code>gemini-4-carbon-medium</code>, <code>gemini-4-hydrogen-low</code>, <code>gemini-4-hydrogen-medium</code>, <code>gemini-4-neon-medium</code>, <code>gemini-4-neon-high</code></td>
+                <td><code>gemini-4-carbon-low</code> / <code>gemini-4-neon-medium</code></td>
+              </tr>
+              <tr>
+                <td><strong>Gemini CLI</strong><br><code>gemini</code></td>
+                <td>Google AI Studio <strong>API 키</strong> 저장(추천), Google OAuth 로그인, 수동 인증 코드 입력, <code>GOOGLE_CLOUD_PROJECT</code> ID 설정, 로그아웃</td>
+                <td><code>auto</code>(자동·추천), <code>gemini-3.1-flash-lite</code>, <code>gemini-3.5-flash</code>, <code>gemini-3.8-flash</code></td>
+                <td><code>gemini-3.5-flash</code> / <code>auto</code></td>
+              </tr>
+              <tr>
+                <td><strong>모의 AI</strong><br><code>mock</code></td>
+                <td>인증 불필요 (API·구독 사용량 0)</td>
+                <td>규칙 기반 도식·템플릿 목업·미리 작성된 가상 회의 대본</td>
+                <td>해당 없음</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout warn">
+          <strong>사용 한도(Rate Limit) 및 인증 오류 대응:</strong>
+          회의 중 사용 한도에 걸리면 자동 갱신 간격이 2배씩(최대 10분) 자동 완화되며, 상단 바의 <strong>계정</strong> 버튼 또는 자동 표시되는
+          <code>RateLimitModal</code>에서 즉시 다른 계정으로 전환·API 키 변경 후 세션을 초기화하고 회의를 끊김 없이 이어갈 수 있습니다.
+        </div>
+      </section>
+
+      <!-- 04. 입력 방식 4종 & 회의방 -->
+      <section class="doc-sec" id="inputs">
+        <div class="sec-head">
+          <h2><span class="sec-num">04</span>입력 방식 4종 &amp; 다인 회의방</h2>
+          <span class="sec-tag">StartScreen &amp; Room</span>
+        </div>
+
+        <h3>참석자 프로필 입력</h3>
+        <p>
+          시작 화면에서 참석자마다 <strong>이름(필수) · 소속(선택) · 직급(선택)</strong>을 등록할 수 있습니다.
+          이름은 화자 버튼·색상·담당자 매칭에 사용되며, 소속·직급을 적으면 AI 프롬프트 맥락과 회의 상단 GoalBar(<code>예: 지은(디자인팀 팀장)</code>)에 자동 반영됩니다.
+        </p>
+
+        <div class="grid-2">
+          <div class="card white">
+            <div class="card-title">1. 채팅 (타이핑) &amp; 다인 회의방 <span class="pill indigo">기본값</span></div>
+            <p>내 이름을 적고 시작하면 실시간 회의방(<code>server/room.ts</code>)이 열립니다. 하단 <strong>초대 링크</strong> 버튼으로 <code>/?join=&lt;roomId&gt;</code> 링크를 공유할 수 있습니다.</p>
+            <ul>
+              <li>참여자는 <code>JoinScreen</code>에서 이름만 입력해 입장</li>
+              <li>SSE(<code>/api/room/:id/events</code>)로 도식·목업·방향 점검·결론·자막 실시간 동기화</li>
+              <li>AI 호출은 진행자 브라우저가 일괄 처리하고 결과 상태(<code>RoomLive</code>)만 브로드캐스트</li>
+            </ul>
+          </div>
+
+          <div class="card white">
+            <div class="card-title">2. 마이크 (음성 인식 3종) <span class="pill teal">실시간 STT</span></div>
+            <p>Chrome/Edge 마이크 권한 확인(<code>MicPanel</code>) 후 아래 3개 인식 엔진 중 선택합니다.</p>
+            <ul>
+              <li><strong>브라우저 인식</strong>: Web Speech API (녹음이 Google 서버로 전송), 하단 참석자 토글 버튼으로 화자 수동 전환</li>
+              <li><strong>WhisperLiveKit · 화자 구분</strong>: WSL <code>wlk</code>(<code>:8765</code>), <code>large-v3-turbo</code>, 4인 화자 분리</li>
+              <li><strong>로컬 음성 처리 · 모델 선택</strong>: <code>stt/server.py</code>(<code>:8766</code>), 모델 선택·용어 힌트·회의 전 <strong>마이크 테스트 &amp; 목소리 사전 등록</strong>(<code>MicTestPanel</code>)·AI 문맥 보정 지원</li>
+            </ul>
+          </div>
+
+          <div class="card white">
+            <div class="card-title">3. 녹취 재생 (테스트) <span class="pill gray">1~8배속</span></div>
+            <p><code>"이름: 발언 내용"</code> 형식의 대본을 한 줄씩 실시간 회의처럼 흘려보냅니다.</p>
+            <ul>
+              <li><code>1배속 · 2배속 · 4배속 · 8배속</code> 속도 선택</li>
+              <li>시작 화면 하단 <strong>샘플 회의로 채우기</strong> 버튼으로 샘플 목표·안건·참석자·대본 일괄 입력 가능</li>
+            </ul>
+          </div>
+
+          <div class="card white">
+            <div class="card-title">4. AI 가상 회의 (다중 에이전트) <span class="pill amber">시뮬레이션</span></div>
+            <p>여러 AI 에이전트가 독립된 CLI 세션으로 번갈아 토론하며, 중간에 도담이에게 목업·방향 점검·결론 정리를 직접 호출합니다.</p>
+            <ul>
+              <li><strong>프리셋 <code>italy</code></strong>: 이탈리아 7박 9일 여행 계획 (서연·민재·지훈 3인)</li>
+              <li><strong>프리셋 <code>pet-mall</code></strong>: 온라인 쇼핑몰 1차 오픈 (한보람·김서연·이도윤 3인)</li>
+              <li><strong>사용자 지정 (<code>custom</code>)</strong>: 직접 입력한 목표·안건·참석자·참고 프로젝트로 진행</li>
+              <li>발언 수 <code>9 / 12 / 16 / 18 / 24번</code> 및 에이전트 모델 선택</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 05. 회의 화면 & 도식 3모드 -->
+      <section class="doc-sec" id="workspace">
+        <div class="sec-head">
+          <h2><span class="sec-num">05</span>회의 화면 &amp; 도식 3모드</h2>
+          <span class="sec-tag">Astryx Layout v4</span>
+        </div>
+
+        <p>
+          회의 화면은 Astryx <code>AppShell → TopNav → Layout → LayoutPanel</code> 구조로 구성됩니다.
+          상단 바(<code>MeetingTopNav</code>)에는 도담이 상태 표정, AI 엔진 뱃지, 자동 반영 카운트다운, <strong>계정 · 점검 · 결론 · 저장 · 나가기</strong> 버튼이 배치되고,
+          그 아래 목표 줄(<code>GoalBar</code>)에 프로젝트/git 브랜치/분석 화면 토큰, 참석자, 경과 시간, 목표 진척도(0~100%), 자동 반영 스위치가 표시됩니다.
+        </p>
+
+        <h3>도식 보기 3가지 모드 (우측 상단 전환)</h3>
+        <div class="grid-3">
+          <div class="card accent">
+            <div class="card-title">결과 보기 (<code>ResultBoard</code>) <span class="pill green">한 장 요약</span></div>
+            <p>회의 주제와 무관하게 공통 블록을 조합해 회의 결과를 한 장으로 자동 정리합니다.</p>
+            <ul>
+              <li>공통 블록: <strong>흐름(flow) · 안건별 결과(agendas) · 수치/지표(metrics) · 할 일(actions) · 미결 이슈(open)</strong></li>
+              <li>제안(주황 점선) → 확정(초록 실선) 실시간 전환</li>
+              <li>항목 클릭 시 근거 자막 하이라이트 이동</li>
+              <li><strong>결과 PNG 저장</strong> 버튼(2x 고해상도) 내장</li>
+            </ul>
+          </div>
+
+          <div class="card white">
+            <div class="card-title">카드 보기 (<code>KanbanBoard</code>) <span class="pill blue">안건별 칸반</span></div>
+            <p>안건별로 컬럼을 나누고 우선순위(<strong>결정 → 할 일 → 질문 → 주장 → 근거</strong>) 순으로 카드를 정렬합니다.</p>
+            <ul>
+              <li>컬럼당 4개 표시 + <code>외 N개 보기</code> 접기/펼치기</li>
+              <li>카드 더블클릭 → 내용·설명·종류 편집 또는 삭제</li>
+              <li>우측 <code>&gt;</code> 버튼 → 해당 카드의 근거 자막으로 점프</li>
+              <li>진행자가 직접 수정한 카드에는 편집 아이콘 표시</li>
+            </ul>
+          </div>
+
+          <div class="card white">
+            <div class="card-title">그래프 보기 (<code>ReactFlow</code>) <span class="pill indigo">노드·엣지</span></div>
+            <p>전체 논의의 트리 구조와 교차 관계를 인터랙티브 캔버스로 확인·편집합니다.</p>
+            <ul>
+              <li>도구: <strong>정렬(Dagre) · 화면 맞춤 · 따라가기 · 합치기 · 삭제</strong></li>
+              <li><code>Shift/Ctrl/Meta</code> 다중 선택 → 2개 이상 <strong>합치기</strong></li>
+              <li><code>Delete/Backspace</code> 삭제, 핸들 드래그로 관계선 연결</li>
+              <li>결과·카드 보기 중에도 오프스크린 렌더링을 유지해 저장 시 <code>graph.png</code> 항상 생성</li>
+            </ul>
+          </div>
+        </div>
+
+        <h3>노드 종류 6가지 &amp; 방향 상태 4가지</h3>
+        <div class="grid-2">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>노드 종류</th><th>코드</th><th>의미</th></tr></thead>
+              <tbody>
+                <tr><td><span class="pill indigo">안건</span></td><td><code>agenda</code></td><td>회의 목표 및 안건 컬럼/상위 노드</td></tr>
+                <tr><td><span class="pill blue">주장</span></td><td><code>claim</code></td><td>의견·제안·대안</td></tr>
+                <tr><td><span class="pill teal">근거</span></td><td><code>evidence</code></td><td>데이터·사례·제약 조건</td></tr>
+                <tr><td><span class="pill amber">질문</span></td><td><code>question</code></td><td>해결해야 할 의문·쟁점</td></tr>
+                <tr><td><span class="pill green">결정</span></td><td><code>decision</code></td><td>참석자 간 합의된 사항</td></tr>
+                <tr><td><span class="pill rose">할 일</span></td><td><code>action</code></td><td>담당자·기한이 있는 실행 과제</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>방향 상태</th><th>코드</th><th>표시 톤</th></tr></thead>
+              <tbody>
+                <tr><td>목표로 가는 중</td><td><code>on_track</code></td><td><span class="pill green">success</span></td></tr>
+                <tr><td>주제에서 벗어남</td><td><code>drifting</code></td><td><span class="pill amber">warning</span></td></tr>
+                <tr><td>같은 논쟁 반복</td><td><code>looping</code></td><td><span class="pill amber">warning</span></td></tr>
+                <tr><td>결론 없이 정체</td><td><code>stalled</code></td><td><span class="pill rose">error</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <h3>실시간 자막 &amp; 근거 추적</h3>
+        <p>
+          하단 <code>TranscriptList</code>에 임시 자막(회색)과 확정 자막이 시간순으로 쌓입니다.
+          도식의 카드·결과 항목에서 근거를 선택하면 자막 상단에 근거 바가 열리며 <strong>이전 / 다음 / 해제</strong>로 관련 발언들을 순회할 수 있습니다.
+          화자 분리 모드에서는 하단 툴바에 감지된 화자 번호(<code>화자 1</code> 등)별 드롭다운이 나타나 참석자 이름과 즉시 연결·변경할 수 있습니다.
+        </p>
+      </section>
+
+      <!-- 06. 호출어 · 점검 · 결론 카드 -->
+      <section class="doc-sec" id="wake-check">
+        <div class="sec-head">
+          <h2><span class="sec-num">06</span>호출어 · 방향성 점검 · 결론 정리</h2>
+          <span class="sec-tag">Wake &amp; Grill-me Flow</span>
+        </div>
+
+        <p>
+          음성·채팅·가상 회의 중 기본 호출어(<code>도담이</code>, <code>도담아</code>, <code>도담</code>, <code>도다미</code>, <code>도다마</code>, <code>도 담아</code> —
+          <code>src/lib/wake.ts</code>)를 말하거나, 하단 입력칸에 지시를 쓰고 <strong>⚡ 도담이 호출</strong>을 누르면 즉시 명령을 분류해 실행합니다.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>원하는 동작</th><th>명령 분류</th><th>음성/채팅 호출 예시</th><th>UI 버튼 대안</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong>지금 바로 도식 반영</strong></td>
+                <td><code>update</code></td>
+                <td>"도담아, 이 안건 바로 반영해줘"</td>
+                <td>하단 입력칸 비운 채 <strong>⚡ 도담이 호출</strong></td>
+              </tr>
+              <tr>
+                <td><strong>방향성 점검</strong></td>
+                <td><code>check</code></td>
+                <td>"도담아, 지금 방향 맞아?" / "잘 가고 있어?"</td>
+                <td>상단 <strong>점검</strong> 버튼 또는 방향 알림 띠 클릭</td>
+              </tr>
+              <tr>
+                <td><strong>UI 목업 생성</strong></td>
+                <td><code>mockup</code></td>
+                <td>"도담아, 가입 화면 목업 만들어줘"</td>
+                <td>하단 도담이 제안 칩(<code>SuggestRow</code>) 클릭</td>
+              </tr>
+              <tr>
+                <td><strong>기존 목업 수정</strong></td>
+                <td><code>mockup_revise</code></td>
+                <td>"도담아, 목업 버튼 크게 수정해줘"</td>
+                <td>오른쪽 목업 시트 하단 <strong>고칠 점</strong> 입력칸</td>
+              </tr>
+              <tr>
+                <td><strong>결론 정리</strong></td>
+                <td><code>conclude</code></td>
+                <td>"도담아, 결론 정리해줘" / "마무리해줘"</td>
+                <td>상단 <strong>결론</strong> 버튼</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">방향성 점검 (<code>CheckInlineDock</code>)</div>
+            <p>현재 도식과 최근 발언을 목표와 대조해 진척 점수(0~100%), 요약, 그리고 <strong>선택지가 포함된 되묻기 질문</strong>을 인라인 독으로 보여 줍니다. 진행자가 고른 답은 편집 이력(<code>edits</code>)으로 기록되어 다음 도식 갱신에 반영됩니다.</p>
+          </div>
+          <div class="card">
+            <div class="card-title">결론 정리 (grill-me 결정 카드)</div>
+            <p>미결 쟁점을 선택지·추천안·추천 이유가 담긴 결정 카드로 묻고(다회전 가능), 모두 확정되면 <strong>목표 달성 요약 · 결정 목록 · 담당자/기한별 할 일 · 남은 문제</strong>를 생성합니다. 질문을 건너뛰고 싶으면 <strong>도담이가 대화에서 자동 결론 추리기(<code>autoResolve</code>)</strong>도 가능합니다.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 07. UI 목업 시스템 -->
+      <section class="doc-sec" id="mockups">
+        <div class="sec-head">
+          <h2><span class="sec-num">07</span>UI 목업 시스템 (Astryx 18종 양식)</h2>
+          <span class="sec-tag">MockupSheet &amp; Generators</span>
+        </div>
+
+        <p>
+          시작 화면에서 3가지 목업 스타일을 고를 수 있으며, 회의 중 생성된 목업은 오른쪽 슬라이드 시트(<code>MockupSheet</code>, <code>PanelResizer</code>로 폭 드래그 조절 가능)에 표시됩니다.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>목업 스타일</th><th>코드</th><th>생성 방식 및 특징</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong>Astryx 양식</strong> <span class="pill green">기본값</span></td>
+                <td><code>forms</code></td>
+                <td>AI가 미리 제작된 18종 양식 컴포넌트의 순서·데이터만 JSON(<code>FormSpec</code>)으로 채웁니다. 결과가 일관되고 수정 시 JSON이 유지됩니다. 지도·편집기 등 양식으로 표현 불가한 화면은 자동으로 <code>astryx</code> 자유형으로 폴백합니다.</td>
+              </tr>
+              <tr>
+                <td><strong>Astryx 자유형</strong></td>
+                <td><code>astryx</code></td>
+                <td><code>server/mockup/astryx-reference.md</code>를 참고해 AI가 Astryx React 컴포넌트(<code>function App()</code>) 코드를 직접 작성합니다.</td>
+              </tr>
+              <tr>
+                <td><strong>Tailwind 자유형</strong></td>
+                <td><code>tailwind</code></td>
+                <td>Tailwind CSS CDN 기반으로 레이아웃과 스타일을 자유롭게 작성합니다.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Astryx 양식 컴포넌트 18종 (<code>shared/astryx-templates.js</code> · <code>shared/formMockup.ts</code>)</h3>
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-title">안내 · 소개 (4종)</div>
+            <p><code>notice</code> 안내 배너 · <code>hero</code> 랜딩 히어로 · <code>text</code> 정책/안내 문단 · <code>empty</code> 빈 상태</p>
+          </div>
+          <div class="card">
+            <div class="card-title">숫자 · 비교 (2종)</div>
+            <p><code>metrics</code> KPI 지표 카드 줄 · <code>bars</code> 예산/비율 가로 막대 비교</p>
+          </div>
+          <div class="card">
+            <div class="card-title">목록 · 데이터 (4종)</div>
+            <p><code>catalog</code> 필터·검색 카드 그리드 · <code>table</code> 상태 배지 표 · <code>list</code> 알림/피드 목록 · <code>kanban</code> 상태별 카드 보드</p>
+          </div>
+          <div class="card">
+            <div class="card-title">상세 · 입력 (3종)</div>
+            <p><code>detail</code> 옵션/수량 상세 · <code>form</code> 1·2단 입력 폼 · <code>summary</code> 키-값/결제 요약</p>
+          </div>
+          <div class="card">
+            <div class="card-title">흐름 · 할 일 (3종)</div>
+            <p><code>steps</code> 가로/세로 단계 표시 · <code>timeline</code> 일정/이력 · <code>checklist</code> 진행률 연동 체크리스트</p>
+          </div>
+          <div class="card">
+            <div class="card-title">레이아웃 배치 (2종)</div>
+            <p><code>tabs</code> 탭 전환 컨테이너 · <code>columns</code> 비율 지정 다단(본문+사이드) 배치</p>
+          </div>
+        </div>
+
+        <div class="callout info">
+          <strong>목업 시트 편의 기능:</strong>
+          버전 탭(<code>버전 1, 2…</code>), <strong>데스크톱 / 휴대폰</strong> 기기 전환, <strong>전체 화면</strong>(<code>Esc</code> 닫기),
+          AI 호출 없이 4개 예제(여행 플래너 · 상품 목록 · 주문 운영 · 반품 신청)를 보는 <strong>디자인 시연</strong>,
+          실행 오류 감지 시 <strong>1회 자동 재생성</strong>, 하단 고칠 점 입력을 통한 부분 수정이 모두 지원됩니다.
+          (Astryx 목업은 esm.sh/jsdelivr CDN import map을 사용하므로 목업 미리보기 시 인터넷 연결이 필요합니다.)
+        </div>
+      </section>
+
+      <!-- 08. 참고 프로젝트 · UI 분석 · 저장 -->
+      <section class="doc-sec" id="project-save">
+        <div class="sec-head">
+          <h2><span class="sec-num">08</span>참고 프로젝트 · UI 사전 분석 · 저장</h2>
+          <span class="sec-tag">ProjectPicker &amp; Storage</span>
+        </div>
+
+        <h3>참고 프로젝트 폴더 연동 (<code>server/project.ts</code>)</h3>
+        <ul>
+          <li><strong>읽기 전용 맥락 수집</strong>: 프로젝트의 <code>README</code>, <code>CLAUDE.md</code>, <code>package.json</code>, 디렉터리 구조, 그리고 <strong>최근 회의 3개의 결정</strong>을 최대 약 12,000자까지 읽어 도식·결론·목업에 참고합니다.</li>
+          <li><strong>현재 화면(UI/UX) 사전 분석 (<code>server/uiAnalyze.ts</code>)</strong>: 회의 목표·안건에 UI/화면 관련 키워드가 있으면 한·영 동의어 사전으로 프로젝트를 스캔해 React/Vue/Next/Svelte 및 Java·Maven 멀티모듈(Thymeleaf/HTML/JSP/FTL)의 화면 파일·라우트·버튼/입력 컨트롤·API·스타일 토큰을 추출합니다. 시작 화면에서 분석 대상 파일을 직접 선택/해제할 수 있습니다.</li>
+          <li><strong>Git 작업 브랜치 자동 관리</strong>: git 저장소인 경우 회의 시작 시 <code>feature/dodam-&lt;날짜&gt;-&lt;목표&gt;</code> 브랜치를 새로 생성해 전환합니다(<code>git switch -c</code>, 중복 시 <code>-2</code>, <code>-3</code>). 커밋 안 한 작업은 유지하며 <strong>커밋·푸시·되돌리기는 절대 수행하지 않습니다.</strong></li>
+          <li><strong>이전 회의 이어서 하기</strong>: 프로젝트에 저장된 이전 회의 목록에서 선택하면 해당 git 브랜치로 전환하고 <code>session.json</code>을 복원해 발언·도식·목업·결정을 그대로 이어갑니다.</li>
+        </ul>
+
+        <h3>회의 저장 산출물 (<code>server/storage.ts</code>)</h3>
+        <p>
+          상단 <strong>저장</strong> 버튼을 누르면 참고 프로젝트가 있을 때 <code>&lt;프로젝트&gt;/.dodami/meetings/&lt;YYYYMMDD-HHMM&gt;-&lt;목표&gt;/</code>에,
+          없을 때 도담이 폴더의 <code>meetings/&lt;YYYYMMDD-HHMM&gt;-&lt;목표&gt;/</code>에 아래 파일들이 저장됩니다.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>파일명</th><th>내용</th><th>생성 조건</th></tr></thead>
+            <tbody>
+              <tr><td><code>transcript.md</code></td><td>시간·화자별 확정 발언록 (문맥 보정이 있으면 보정본)</td><td>항상</td></tr>
+              <tr><td><code>transcript-raw.md</code></td><td>음성 인식 원문 vs AI 문맥 보정본 비교 표</td><td>문맥 보정된 발언이 있을 때</td></tr>
+              <tr><td><code>graph.json</code></td><td>도식 노드·엣지 구조화 JSON</td><td>항상</td></tr>
+              <tr><td><code>graph.png</code></td><td>전체 도식 노드 그래프 고해상도 이미지</td><td>캔버스 캡처 시</td></tr>
+              <tr><td><code>decisions.md</code></td><td>결론 요약, 결정 사항, 담당/기한 할 일 표, 남은 문제, 결정 카드 선택 이력</td><td>항상</td></tr>
+              <tr><td><code>mockup-1.html</code> …</td><td>회의 중 생성된 UI 목업 독립 HTML 파일 (버전별)</td><td>목업 생성 시</td></tr>
+              <tr><td><code>session.json</code></td><td>이어서 하기용 전체 스냅샷(발언·노드 좌표·엣지·목업·결정·방향·제안)</td><td>항상</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 09. 로컬 STT · 사전 등록 · 보정 -->
+      <section class="doc-sec" id="stt-local">
+        <div class="sec-head">
+          <h2><span class="sec-num">09</span>로컬 STT · 목소리 사전 등록 · 문맥 보정</h2>
+          <span class="sec-tag">stt/server.py &amp; refine.ts</span>
+        </div>
+
+        <p>
+          마이크 음성이 외부 클라우드로 나가지 않도록 WSL Ubuntu GPU 환경에서 동작하는 로컬 음성 처리 파이프라인을 제공합니다.
+          세부 진단·벤치마크 수치는 <a href="stt.md">docs/stt.md</a>에도 정리되어 있습니다.
+        </p>
+
+        <h3>처리 파이프라인</h3>
+        <ol>
+          <li><strong>브라우저 AudioWorklet (<code>src/lib/pcmWorklet.ts</code>)</strong>: 마이크 입력을 16kHz 모노 s16le PCM(4,000샘플 / 250ms 단위)으로 캡처해 <code>/api/stt/stream</code> WebSocket으로 전송</li>
+          <li><strong>Express 브리지 (<code>server/stt.ts</code>)</strong>: 회의 목표·안건·참석자 이름을 전문 용어 힌트(<code>hotwords</code>)로 주입하고 원문 보관</li>
+          <li><strong>로컬 Python STT (<code>stt/server.py</code>, <code>:8766</code>)</strong>: Silero VAD(32ms 프레임) → faster-whisper(<code>large-v3-turbo</code> 기본 또는 <code>komixv2</code> 변환본; 임시 beam 1 / 확정 beam 5) → NVIDIA Streaming Sortformer 4spk v2(최근 60초 윈도우 화자 분리 + 겹침 매칭으로 화자 번호 유지)</li>
+          <li><strong>자막 이벤트 3종</strong>: <code>partial</code>(임시 회색 줄) · <code>final</code>(확정 발언) · <code>revision</code>(뒤늦은 화자/텍스트 조용한 수정)</li>
+        </ol>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title">회의 전 마이크 테스트 &amp; 목소리 사전 등록 <span class="pill green">성문 매칭</span></div>
+            <p>시작 화면(마이크 → 로컬 음성 처리 준비됨 상태)의 <code>MicTestPanel</code>에서 참석자들이 한 명씩 1~2마디 말하면:</p>
+            <ul>
+              <li>실시간 입력 음량 게이지 확인 및 화자별 구간 분리·<strong>들어보기</strong> 재생</li>
+              <li>참석자 이름을 선택하는 즉시 서버에서 성문 임베딩(L2 정규화 벡터)을 추출해 보관</li>
+              <li>회의 시작 시 등록 성문을 함께 전달 → 코사인 유사도(기본 임계 <code>0.55</code>, 1·2등 마진 <code>0.05</code>, 최소 <code>1.0초</code>)로 연결이 끊기거나 창이 넘어가도 같은 목소리를 해당 이름으로 자동 식별 (<code>stt/enroll.py</code>)</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <div class="card-title">AI 문맥 보정 + 원문 보존 가드 (<code>server/refine.ts</code>)</div>
+            <p>확정 발언을 15초마다 최대 10개씩 활성 AI CLI(Claude/agy/Gemini)로 보내 오인식 낱말만 다듬되, 코드 안전장치가 아래 위반 시 원문을 강제 유지합니다.</p>
+            <ul>
+              <li><strong>숫자</strong>: 숫자 나열 불일치·숫자↔한글 변환 차단</li>
+              <li><strong>수량 표현</strong>: "세 개", "두 명" 등 (수+단위) 변경 차단</li>
+              <li><strong>부정 표현</strong>: <code>안·못·없·않·아니·말고·빼고·불가·반대·아직</code> 개수 유지</li>
+              <li><strong>사람 이름 &amp; 화자</strong>: 참석자 이름 횟수 유지, 화자 ID는 모델 출력 무시</li>
+              <li><strong>길이 제한</strong>: 원문 대비 0.5~1.8배 이탈 시 거절, 원문은 <code>transcript-raw.md</code> 보존</li>
+            </ul>
+          </div>
+        </div>
+
+        <h3>WSL Ubuntu 설치 &amp; 벤치마크 명령</h3>
+        <div class="code-wrap">
+          <button class="copy-btn" type="button">복사</button>
+          <pre><code># 1) 기본 WhisperLiveKit 환경 (uv → Python 3.12 → PyTorch CUDA 12.9 → whisperlivekit)
+wsl -d Ubuntu -e bash scripts/wsl-install-wlk.sh
+
+# 2) 로컬 음성 처리 서버(stt/server.py) 추가 패키지 설치 (Silero VAD 등)
+wsl -d Ubuntu -e bash scripts/wsl-install-stt.sh
+
+# 3) (선택) 한국어 특화 komixv2 모델 CTranslate2 변환 (약 739MB)
+wsl -d Ubuntu -e bash scripts/wsl-convert-komix.sh
+
+# 4) 실제 녹음으로 정답 초안 만들기 → 수정 후 벤치마크
+npm run stt:draft -- --audio 회의.m4a --out meetings/bench/초안.md
+npm run stt:draft -- --review meetings/bench/초안.md --ref-text 정답.txt --ref-rttm 정답.rttm
+npm run test:stt-bench -- --audio 회의.m4a --ref-text 정답.txt --ref-rttm 정답.rttm --models large-v3-turbo,komixv2</code></pre>
+        </div>
+
+        <p style="font-size: 13.5px; color: var(--text-secondary);">
+          <strong>실측 성능 참고 (RTX 4060 Laptop 8GB, WSL Ubuntu, CUDA 12.9):</strong>
+          <code>large-v3-turbo</code> + <code>Sortformer</code> (<code>cuda / int8_float16</code>) 기준 확정 자막 지연 중간값 <strong>1.0~1.4초</strong>,
+          구간 추론 시간 <strong>306~322ms</strong>, 모델 GPU 점유 약 <strong>2.2GB</strong>(8GB 중 ~5GB 여유).
+          ※ <code>qwen3-asr</code>과 <code>Nemotron-3-Diarization</code>은 현재 환경 라이브러리 제약으로 비교 후보 상태입니다.
+        </p>
+      </section>
+
+      <!-- 10. 도담이 캐릭터 & 디자인 -->
+      <section class="doc-sec" id="character">
+        <div class="sec-head">
+          <h2><span class="sec-num">10</span>도담이 캐릭터 &amp; 디자인 규칙</h2>
+          <span class="sec-tag">src/components/v4/Dodami.tsx</span>
+        </div>
+
+        <p>
+          도담이는 흰 둥근 화분 몸통 위에 새싹이 자라는 부드러운 3D 클레이 질감의 작은 회의 비서 로봇입니다.
+          몸은 움직이지 않고 <strong>진초록 화면 얼굴 속 빛나는 눈 모양</strong>으로만 감정을 표현하며, 코드에서는 반드시
+          <code>&lt;Dodami mood="…" size={…} /&gt;</code> 컴포넌트만 사용합니다(최소 <code>24px</code>, 동작 줄이기 설정 시 정지 PNG 자동 전환).
+        </p>
+
+        <div class="grid-5">
+          <div class="mood-card">
+            <img src="../public/dodami/body.gif" data-public-asset="dodami/body.gif" data-static-asset="dodami/body.png" alt="전신 도담이" />
+            <div class="mood-name">전신</div>
+            <div class="mood-code">body</div>
+            <div class="mood-desc">시작 화면(80px), 빈 상태(120px)</div>
+          </div>
+          <div class="mood-card">
+            <img src="../public/dodami/listening.gif" data-public-asset="dodami/listening.gif" data-static-asset="dodami/listening.png" alt="듣는 중 도담이" />
+            <div class="mood-name">듣는 중</div>
+            <div class="mood-code">listening</div>
+            <div class="mood-desc">평소 TopNav(36px), 질문 모달(44px), 파비콘</div>
+          </div>
+          <div class="mood-card">
+            <img src="../public/dodami/thinking.gif" data-public-asset="dodami/thinking.gif" data-static-asset="dodami/thinking.png" alt="생각 중 도담이" />
+            <div class="mood-name">생각 중</div>
+            <div class="mood-code">thinking</div>
+            <div class="mood-desc">도식·결론·목업 생성 중(32~112px)</div>
+          </div>
+          <div class="mood-card">
+            <img src="../public/dodami/investigating.gif" data-public-asset="dodami/investigating.gif" data-static-asset="dodami/investigating.png" alt="조사 중 도담이" />
+            <div class="mood-name">조사 중</div>
+            <div class="mood-code">investigating</div>
+            <div class="mood-desc">방향성 점검 중(28~144px)</div>
+          </div>
+          <div class="mood-card">
+            <img src="../public/dodami/happy.gif" data-public-asset="dodami/happy.gif" data-static-asset="dodami/happy.png" alt="기쁨 도담이" />
+            <div class="mood-name">기쁨</div>
+            <div class="mood-code">happy</div>
+            <div class="mood-desc">최종 회의 결론 완료 시(44px)</div>
+          </div>
+        </div>
+
+        <div class="swatch-row" aria-label="캐릭터 컬러 팔레트">
+          <div class="swatch"><span class="swatch-chip" style="background:#7CB92C"></span><span>새싹 밝은 잎 <code>#7CB92C</code></span></div>
+          <div class="swatch"><span class="swatch-chip" style="background:#5D9F0D"></span><span>새싹 짙은 잎 <code>#5D9F0D</code></span></div>
+          <div class="swatch"><span class="swatch-chip" style="background:#1D5B26"></span><span>얼굴 화면 <code>#1D5B26</code></span></div>
+          <div class="swatch"><span class="swatch-chip" style="background:#FDFEF2"></span><span>눈 빛 <code>#FDFEF2</code></span></div>
+          <div class="swatch"><span class="swatch-chip" style="background:#F5F0EC"></span><span>몸통 흰색 <code>#F5F0EC</code></span></div>
+          <div class="swatch"><span class="swatch-chip" style="background:#E9CCA1"></span><span>화분 띠 <code>#E9CCA1</code></span></div>
+        </div>
+
+        <details>
+          <summary>캐릭터 공식 설계도(Model Sheet) 보기 — 클릭해 확대</summary>
+          <img
+            class="model-sheet"
+            src="../designs/characters/dodami-model-sheet.png"
+            alt="도담이 공식 캐릭터 설계도"
+            onclick="openLightbox(this.src)"
+          />
+          <p style="font-size:13px; color:var(--text-secondary);">
+            비율(정면 전신 높이 100 기준): 새싹 35 · 몸통 57 · 다리 8. 예정 표정(놀람 · 말하는 중 · 미안)은 설계도 하단에 정의되어 있습니다.
+            상세 규칙은 <a href="dodami-character.md">docs/dodami-character.md</a> 참고.
+          </p>
+        </details>
+      </section>
+
+      <!-- 11. API · 환경 변수 · 폴더 구조 -->
+      <section class="doc-sec" id="reference">
+        <div class="sec-head">
+          <h2><span class="sec-num">11</span>API · 환경 변수 · 폴더 구조</h2>
+          <span class="sec-tag">Developer Reference</span>
+        </div>
+
+        <h3>Express 서버 API 엔드포인트 (<code>server/index.ts</code>)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>분류</th><th>메서드 및 경로</th><th>프로토콜 / 역할</th></tr></thead>
+            <tbody>
+              <tr>
+                <td>상태</td>
+                <td><code>GET /api/health</code></td>
+                <td>서버 생존, 진행 중 회의 여부, 활성 <code>aiMode</code> 조회</td>
+              </tr>
+              <tr>
+                <td>Claude 인증</td>
+                <td><code>GET /api/claude/status</code><br><code>POST /api/claude/{login,relogin,logout,login-code,reset}</code></td>
+                <td>Claude CLI 로그인 상태 조회·계정 전환·로그아웃·코드 제출·세션 초기화</td>
+              </tr>
+              <tr>
+                <td>Gemini CLI 인증</td>
+                <td><code>GET /api/gemini/status</code><br><code>POST /api/gemini/{login,relogin,logout,login-code,api-key,cloud-project,reset}</code></td>
+                <td>Gemini CLI OAuth/API 키/GCP 프로젝트 ID 관리 및 세션 초기화</td>
+              </tr>
+              <tr>
+                <td>Antigravity 인증</td>
+                <td><code>GET /api/agy/status</code><br><code>POST /api/agy/{login,reset}</code></td>
+                <td><code>agy</code> 설치·할당량 상태 확인, 로그인 터미널 실행, 세션 초기화</td>
+              </tr>
+              <tr>
+                <td>회의 진행</td>
+                <td><code>POST /api/meeting/start</code><br><code>POST /api/update</code><br><code>POST /api/check</code><br><code>POST /api/conclude</code><br><code>POST /api/mockup</code><br><code>POST /api/save</code></td>
+                <td>회의 시작(브랜치/맥락 준비), 도식 갱신(<strong>NDJSON 스트림</strong>), 방향 점검, 결론 카드, UI 목업 생성(<strong>NDJSON 스트림</strong>), 회의 저장</td>
+              </tr>
+              <tr>
+                <td>프로젝트·UI 분석</td>
+                <td><code>GET /api/fs/dirs</code><br><code>POST /api/project/{inspect,analyze-ui,session}</code></td>
+                <td>하위 폴더 탐색, 프로젝트 요약/이전 회의 목록, UI/UX 사전 분석, 이어서 하기 스냅샷 로드</td>
+              </tr>
+              <tr>
+                <td>AI 가상 회의</td>
+                <td><code>GET /api/sim/{presets,preset}</code><br><code>POST /api/sim/{start,next,stop}</code></td>
+                <td>시나리오 프리셋 조회, 시뮬레이션 시작·턴별 발언 스트리밍(<strong>NDJSON</strong>)·종료</td>
+              </tr>
+              <tr>
+                <td>다인 회의방</td>
+                <td><code>POST /api/room/open</code><br><code>GET /api/room/:id</code><br><code>GET /api/room/:id/events</code><br><code>POST /api/room/:id/{chat,live}</code></td>
+                <td>방 개설(초대 URL 발급), 방 정보, 실시간 <strong>SSE</strong> 구독, 채팅 전송, 진행자 화면 상태 동기화</td>
+              </tr>
+              <tr>
+                <td>음성 인식·보정</td>
+                <td><code>GET|POST /api/wlk/{status,start,stop}</code><br><code>GET|POST /api/stt/{status,start,stop}</code><br><code>WS /api/stt/stream</code><br><code>POST /api/stt/refine</code></td>
+                <td>WLK / 로컬 STT 프로세스 제어, 브라우저 PCM↔Python STT WebSocket 브리지, 확정 발언 AI 문맥 보정</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>주요 환경 변수</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>변수명</th><th>기본값</th><th>설명</th></tr></thead>
+            <tbody>
+              <tr><td><code>DODAMI_SERVER_PORT</code></td><td><code>8787</code></td><td>Express API 서버 포트 (Vite 프록시 연동)</td></tr>
+              <tr><td><code>DODAMI_SHARE</code></td><td>미설정</td><td><code>1</code> 설정 시 사내망 다인 회의방 초대 링크 활성화</td></tr>
+              <tr><td><code>DODAMI_WLK_RUNTIME</code> / <code>PORT</code> / <code>MODEL</code> / <code>LANGUAGE</code></td><td><code>wsl</code> / <code>8765</code> / <code>large-v3-turbo</code> / <code>ko</code></td><td>WhisperLiveKit 실행 환경·포트·모델·언어</td></tr>
+              <tr><td><code>DODAMI_STT_RUNTIME</code> / <code>PORT</code> / <code>MODEL</code> / <code>DIARIZATION</code></td><td><code>wsl</code> / <code>8766</code> / <code>large-v3-turbo</code> / <code>auto</code></td><td>로컬 STT 서버 실행 환경·포트·Whisper 모델·화자 분리 방식</td></tr>
+              <tr><td><code>DODAMI_STT_DEVICE</code> / <code>COMPUTE</code> / <code>PARTIAL_SEC</code> / <code>DIAR_WINDOW</code></td><td><code>auto</code> / <code>auto</code> / <code>0.8</code> / <code>60</code></td><td>추론 장치/정밀도, 임시 자막 갱신 주기(초), 화자 재분석 창(초)</td></tr>
+              <tr><td><code>DODAMI_STT_ENROLL_SIM</code> / <code>MARGIN</code> / <code>MIN_SEC</code></td><td><code>0.55</code> / <code>0.05</code> / <code>1.0</code></td><td>사전 등록 성문 매칭 코사인 유사도·마진·최소 음성 길이(초)</td></tr>
+              <tr><td><code>GEMINI_API_KEY</code> / <code>GOOGLE_CLOUD_PROJECT</code></td><td>미설정</td><td>Gemini CLI 인증용 환경 변수 (웹 UI 저장값이 우선)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>프로젝트 폴더 구조</h3>
+        <div class="code-wrap">
+          <button class="copy-btn" type="button">복사</button>
+          <pre><code>dodamE/
+├── shared/                     # 서버·프론트엔드 공용 타입 및 Astryx 양식 목업 엔진
+│   ├── types.ts                # 도식·STT·인증·회의방·프로젝트·가상회의 전체 타입
+│   ├── astryx-templates.js     # Astryx 양식 컴포넌트 18종 구현
+│   ├── formMockup.ts           # 양식 스펙 가이드·검증·HTML 렌더러
+│   └── astryxHtml.ts           # CDN import map HTML 래퍼 &amp; Spec 직렬화
+├── server/                     # Express 5 로컬 API 서버 (127.0.0.1:8787)
+│   ├── index.ts                # REST / SSE / NDJSON / WS 라우터 및 보안 미들웨어
+│   ├── cliSession.ts           # Claude · agy · Gemini 공통 CLI 세션 팩토리
+│   ├── claudeAuth.ts / claudeSession.ts / claudeAi.ts
+│   ├── agyAuth.ts / agySession.ts
+│   ├── geminiAuth.ts / geminiSession.ts
+│   ├── mockAi.ts / backend.ts / prompts.ts
+│   ├── mockup/                 # formGenerator · astryxGenerator · claudeGenerator · templateGenerator
+│   ├── project.ts / uiAnalyze.ts / storage.ts / room.ts / simulate.ts
+│   └── stt.ts / wlk.ts / refine.ts / refine.test.ts
+├── src/                        # React 19 + Astryx UI 프론트엔드 (:5173)
+│   ├── App.tsx                 # 시작 ↔ 회의 ↔ 초대 참여 라우팅
+│   ├── components/             # StartScreen · Meeting · Modals · JoinScreen · ClaudeAuthBox(AiAuthBox) · ProjectPicker · MicTestPanel · SttPanel · WhisperPanel
+│   ├── components/v4/          # ResultBoard · KanbanBoard · MockupSheet · MeetingHeader · SuggestPanel · TranscriptList · Dodami · PanelResizer
+│   ├── lib/                    # api · settings · wake · layout · evidence · resultState · room · speech · mic · micTest · pcmWorklet · sttLive · whisper · mockupDemo
+│   ├── preview/ &amp; demo/        # preview4.html · result-demo.html 전용 엔트리
+├── stt/                        # WSL Python 로컬 음성 처리 서버 (:8766)
+│   └── server.py · models.py · pipeline.py · enroll.py · draft.py · bench.py · metrics.py · test_*.py
+├── scripts/                    # WSL 설치·모델 변환·스모크/벤치마크·Astryx 참조 생성 스크립트
+├── public/dodami/              # 캐릭터 GIF/PNG 5종 및 파비콘
+├── designs/                    # 화면 시안 5종 및 캐릭터 원본/설계도
+├── docs/                       # manual.html(최신 설명서) · history.html(변경 히스토리) · stt.md · dodami-character.md
+└── AGENTS.md                   # 변경 시 설명서·히스토리 자동 동기화 작업 규칙</code></pre>
+        </div>
+      </section>
+
+      <footer class="doc-footer">
+        <p>
+          <strong>도담이 (Dodam-i) 공식 최신 설명서</strong> · 이 문서는 항상 현재 코드베이스의 최신 상태만 반영합니다.
+          과거 추가·수정·삭제 내역은 <a href="history.html">변경 히스토리 (docs/history.html)</a>에서 확인하세요.
+        </p>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Lightbox Modal -->
+  <dialog id="lightbox" class="lightbox" onclick="this.close()">
+    <img id="lightboxImg" alt="확대 이미지" />
+  </dialog>
+
+  <script>
+    // 1. file:// 및 Vite http:// 환경 모두에서 public/ 에셋 경로가 깨지지 않도록 자동 보정
+    (function resolvePublicAssets() {
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const isHttp = location.protocol === 'http:' || location.protocol === 'https:';
+      document.querySelectorAll('[data-public-asset]').forEach((el) => {
+        const asset = reduced && el.dataset.staticAsset ? el.dataset.staticAsset : el.dataset.publicAsset;
+        const nextUrl = isHttp ? '/' + asset : '../public/' + asset;
+        if (el.tagName === 'LINK') el.href = nextUrl;
+        else if (el.tagName === 'IMG') el.src = nextUrl;
+      });
+    })();
+
+    // 2. 코드 복사 버튼
+    document.querySelectorAll('.copy-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const code = btn.parentElement.querySelector('pre code')?.textContent ?? '';
+        try {
+          await navigator.clipboard.writeText(code);
+          const prev = btn.textContent;
+          btn.textContent = '복사됨 ✓';
+          setTimeout(() => { btn.textContent = prev; }, 1600);
+        } catch {
+          btn.textContent = '복사 실패';
+        }
+      });
+    });
+
+    // 3. 이미지 라이트박스
+    function openLightbox(src) {
+      const dlg = document.getElementById('lightbox');
+      document.getElementById('lightboxImg').src = src;
+      dlg.showModal();
+    }
+
+    // 4. TOC Scrollspy
+    (function initScrollSpy() {
+      const links = [...document.querySelectorAll('#tocList a')];
+      const sections = links.map((a) => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+      const setActive = (id) => {
+        links.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#' + id));
+      };
+      if (!('IntersectionObserver' in window) || !sections.length) return;
+      const io = new IntersectionObserver(
+        (entries) => {
+          const visible = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+          if (visible.length) setActive(visible[0].target.id);
+        },
+        { rootMargin: '-18% 0px -68% 0px', threshold: 0 }
+      );
+      sections.forEach((s) => io.observe(s));
+      setActive(sections[0].id);
+    })();
+
+    // 5. 실시간 섹션 검색 필터
+    (function initSearch() {
+      const input = document.getElementById('docSearch');
+      const countEl = document.getElementById('searchCount');
+      const sections = [...document.querySelectorAll('section.doc-sec')];
+      input.addEventListener('input', () => {
+        const q = input.value.trim().toLowerCase();
+        if (!q) {
+          sections.forEach((s) => s.classList.remove('search-dim', 'search-hit'));
+          countEl.textContent = '';
+          return;
+        }
+        let hits = 0;
+        let first = null;
+        sections.forEach((s) => {
+          const matched = s.textContent.toLowerCase().includes(q);
+          s.classList.toggle('search-hit', matched);
+          s.classList.toggle('search-dim', !matched);
+          if (matched) {
+            hits++;
+            if (!first) first = s;
+          }
+        });
+        countEl.textContent = hits ? `${hits}개 섹션 일치` : '일치 없음';
+      });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          const first = document.querySelector('section.doc-sec.search-hit');
+          if (first) first.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
