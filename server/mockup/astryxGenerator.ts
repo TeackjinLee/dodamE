@@ -4,6 +4,7 @@
 // (버전을 올릴 때는 scripts/build-astryx-ref.mjs 를 다시 돌린다).
 
 import { readFileSync } from 'node:fs';
+import { ASTRYX_VERSION, wrapAstryx } from '../../shared/astryxHtml';
 import type { MockupRequest } from '../../shared/types';
 import { AiError, ClaudeSession } from '../claudeSession';
 import { mockupMessage, mockupProjectPrefix } from '../prompts';
@@ -13,7 +14,7 @@ const here = (f: string) => new URL(f, import.meta.url);
 const REFERENCE = readFileSync(here('./astryx-reference.md'), 'utf8');
 const COMPONENTS: { version: string; names: string[] } = JSON.parse(readFileSync(here('./astryx-components.json'), 'utf8'));
 const V = COMPONENTS.version;
-const LUCIDE = '1.89.0';
+if (V !== ASTRYX_VERSION) console.warn(`[mockup-astryx] 참조 문서(${V})와 CDN 버전(${ASTRYX_VERSION})이 다릅니다. shared/astryxHtml.ts 의 ASTRYX_VERSION 을 맞추세요.`);
 /** 틀이 미리 import 해 두는 이름: 코드에서 다시 import 하면 안 된다. */
 const PROVIDED = ['React', 'h', 'createRoot', 'Theme', 'neutralTheme'];
 const KNOWN = new Set([...COMPONENTS.names, 'Theme', 'defineTheme', 'useTheme', 'registerIcons']);
@@ -61,78 +62,6 @@ function App() {
 - 수정 요청이 오면 직전 코드를 바탕으로 고친 전체 코드를 다시 출력한다.
 
 ${REFERENCE}`;
-
-/** Claude 가 쓴 App 코드를 CDN·테마·오류 표시가 들어 있는 완전한 HTML 로 감싼다. */
-export function wrapAstryx(code: string, title: string) {
-  const imports = {
-    react: 'https://esm.sh/react@19.2.0',
-    'react/jsx-runtime': 'https://esm.sh/react@19.2.0/jsx-runtime',
-    'react-dom': 'https://esm.sh/react-dom@19.2.0',
-    'react-dom/client': 'https://esm.sh/react-dom@19.2.0/client',
-    htm: 'https://esm.sh/htm@3.1.1',
-    '@astryxdesign/core': `https://esm.sh/@astryxdesign/core@${V}?external=react,react-dom`,
-    '@astryxdesign/theme-neutral': `https://esm.sh/@astryxdesign/theme-neutral@${V}?external=react,react-dom`,
-    'lucide-react': `https://esm.sh/lucide-react@${LUCIDE}?external=react`,
-  };
-  return `<!DOCTYPE html>
-<html lang="ko">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>${title.replace(/</g, '&lt;')}</title>
-<!-- 도담이 목업 · Astryx ${V} (https://github.com/meta/astryx) -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" />
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@astryxdesign/core@${V}/src/reset.css" />
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@astryxdesign/core@${V}/dist/astryx.css" />
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@astryxdesign/theme-neutral@${V}/dist/theme.css" />
-<script type="importmap">${JSON.stringify({ imports })}</script>
-<style>
-  body { font-family: var(--font-family-body), 'Pretendard Variable', Pretendard, system-ui, sans-serif; margin: 0; }
-  #root:empty::after { content: '목업을 불러오는 중…'; display: block; padding: 2rem; color: #64748b; }
-  .dodami-error { margin: 24px; padding: 16px; border: 1px solid #fecaca; background: #fef2f2; color: #991b1b; border-radius: 10px; font: 14px/1.5 system-ui, sans-serif; white-space: pre-wrap; }
-</style>
-<script>
-  // 목업 코드가 실행 중에 실패하면 화면에 보이고, 도담이(부모 창)에게도 알린다.
-  window.__dodamiFail = function (msg) {
-    var root = document.getElementById('root');
-    if (root && !root.querySelector('.dodami-error')) {
-      var d = document.createElement('div');
-      d.className = 'dodami-error';
-      d.textContent = '목업 실행 오류: ' + msg;
-      root.prepend(d);
-    }
-    try { parent.postMessage({ type: 'dodami-mockup-error', message: String(msg).slice(0, 500) }, '*'); } catch (e) {}
-  };
-  window.addEventListener('error', function (e) { window.__dodamiFail(e.message || '스크립트 오류'); });
-  window.addEventListener('unhandledrejection', function (e) { window.__dodamiFail((e.reason && e.reason.message) || String(e.reason)); });
-</script>
-</head>
-<body>
-<div id="root"></div>
-<script type="module">
-import * as React from 'react';
-import { createRoot } from 'react-dom/client';
-import htm from 'htm';
-import { Theme } from '@astryxdesign/core';
-import { neutralTheme } from '@astryxdesign/theme-neutral';
-const h = htm.bind(React.createElement);
-
-${code.replace(/<\/script/gi, '<\\/script')}
-
-class DodamiBoundary extends React.Component {
-  constructor(p) { super(p); this.state = { error: null }; }
-  static getDerivedStateFromError(error) { return { error }; }
-  componentDidCatch(error) { window.__dodamiFail(error && error.message ? error.message : String(error)); }
-  render() { return this.state.error ? null : this.props.children; }
-}
-createRoot(document.getElementById('root')).render(
-  React.createElement(Theme, { theme: neutralTheme, mode: 'light' }, React.createElement(DodamiBoundary, null, React.createElement(App)))
-);
-</script>
-</body>
-</html>`;
-}
 
 /** 응답에서 코드를 꺼내고, 틀과 부딪히거나 Astryx 에 없는 이름을 쓰는지 검사한다. */
 export function extractAstryxCode(text: string): { code: string; problems: string[] } {

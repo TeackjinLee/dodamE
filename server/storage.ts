@@ -39,6 +39,18 @@ export function saveMeeting(req: SaveRequest) {
       req.project?.branch ? `\n- 브랜치: ${req.project.branch}` : ''
     }\n\n${transcript}\n`,
   );
+  // 문맥 보정을 한 발언이 있으면 원문도 따로 남긴다(보정본과 섞이지 않게).
+  const refined = req.transcript.filter((s) => s.raw && s.raw !== s.text);
+  if (refined.length) {
+    const rows = req.transcript
+      .filter((s) => s.raw)
+      .map((s) => `| ${fmtTime(s.ts)} | ${s.speaker ?? ''} | ${(s.raw ?? '').replace(/\|/g, '\\|')} | ${s.text.replace(/\|/g, '\\|')} |`)
+      .join('\n');
+    writeFileSync(
+      join(dir, 'transcript-raw.md'),
+      `# 발언 원문과 보정본\n\n음성 인식이 그대로 받아쓴 원문과, Claude 가 회의 문맥으로 고친 보정본입니다.\n숫자·부정 표현·사람 이름·화자는 보정에서 바꾸지 않습니다(바뀌면 원문을 그대로 씁니다).\n보정된 발언 ${refined.length}건 / 원문이 남은 발언 ${req.transcript.filter((s) => s.raw).length}건\n\n| 시각 | 화자 | 원문 | 보정본 |\n|---|---|---|---|\n${rows}\n`,
+    );
+  }
   writeFileSync(join(dir, 'graph.json'), JSON.stringify(req.graph, null, 2));
 
   if (req.png?.startsWith('data:image/png;base64,')) {

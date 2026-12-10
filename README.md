@@ -56,16 +56,34 @@ src/
 
 `server/mockup/index.ts` 의 `MockupGenerator` 인터페이스를 구현한 파일을 같은 폴더에 만들고 `createMockupGenerator` 에서 돌려주면 됩니다. 화면과 나머지 서버 코드는 고칠 필요가 없습니다.
 
-### 컴포넌트 조합 목업 (기본값)
+### 목업 스타일
 
-Claude가 이동 경로, 일정, 지표·예산, 체크리스트, 표, 카탈로그, 입력 폼에서 필요한 블록을 골라 내용만 JSON으로 작성합니다. `shared/mockupBlocks.ts`의 렌더러가 공통 디자인으로 조합합니다. 시작 화면의 **목업 시연**과 오른쪽 목업 패널의 **디자인 시연**에서 여행 플래너, 상품 목록, 주문 운영, 반품 신청을 AI 호출 없이 열 수 있습니다.
+시작 화면의 **목업 스타일**에서 고릅니다. 둘 다 메타의 [Astryx](https://github.com/meta/astryx) 디자인 시스템으로 그립니다.
 
-### Astryx 목업
+| 스타일 | 방식 |
+|---|---|
+| **Astryx 양식** (기본값) | 미리 만든 양식 컴포넌트를 Claude가 골라 순서와 데이터만 JSON으로 채웁니다. 결과가 일정하고, 고칠 때도 내용만 바뀝니다. 양식으로 표현할 수 없는 화면(지도, 편집기 등)이면 자동으로 Astryx 자유형으로 넘어갑니다. |
+| Astryx 자유형 | Claude가 Astryx 컴포넌트로 화면 코드(`function App()`)를 매번 새로 짭니다. |
+| Tailwind 자유형 | Tailwind CDN으로 자유롭게 그립니다. |
 
-시작 화면의 **목업 스타일**에서 `컴포넌트 조합`, [Astryx](https://github.com/meta/astryx), `Tailwind 자유형`을 고를 수 있습니다.
+**Astryx 양식**
 
-- `server/mockup/astryxGenerator.ts`: Claude가 `function App()` 코드만 쓰고, 서버가 CDN(esm.sh·jsdelivr) import map을 붙인 HTML로 감쌉니다. 빌드 과정은 없고, 목업을 볼 때 인터넷 연결이 필요합니다.
-- `server/mockup/astryx-reference.md`, `astryx-components.json`: Claude에게 주는 컴포넌트 설명서입니다. Astryx 버전을 올리면 아래 명령으로 다시 만드세요(스크립트 맨 위의 버전도 함께 바꿉니다).
+- 양식 컴포넌트: `shared/astryx-templates.js`. 18종이 있습니다.
+  - 안내·소개: notice, hero, text, empty
+  - 숫자: metrics, bars
+  - 목록·데이터: catalog, table, list, kanban
+  - 상세·입력: detail, form, summary
+  - 흐름·할 일: steps, timeline, checklist
+  - 배치: tabs, columns
+- 필터 칩, 검색, 탭, 체크, 입력은 실제로 동작합니다.
+- 양식 설명서·검사·렌더: `shared/formMockup.ts`. 양식을 추가하면 여기 있는 `FORM_TYPES`와 `FORM_GUIDE`에도 적습니다.
+- 생성기: `server/mockup/formGenerator.ts`. 화면 데이터(JSON)는 목업 HTML 안에도 들어 있어서, 수정 요청 때 그대로 다시 넘깁니다.
+- 시작 화면의 **목업 시연**과 목업 패널의 **디자인 시연**에서 4개 화면(여행 플래너, 상품 목록, 주문 운영, 반품 신청)을 AI 호출 없이 볼 수 있습니다(`src/lib/mockupDemo.ts`).
+
+**공통**
+
+- `shared/astryxHtml.ts`가 CDN(esm.sh·jsdelivr) import map을 붙인 HTML 틀을 만듭니다. 빌드 과정은 없고, 목업을 볼 때 인터넷 연결이 필요합니다.
+- `server/mockup/astryx-reference.md`와 `astryx-components.json`은 자유형에 쓰는 컴포넌트 설명서입니다. Astryx 버전을 올릴 때는 `shared/astryxHtml.ts`의 `ASTRYX_VERSION`과 스크립트 맨 위의 `VERSION`을 함께 바꾸고, 아래 명령으로 설명서를 다시 만드세요.
 
   ```
   node scripts/build-astryx-ref.mjs
@@ -73,9 +91,32 @@ Claude가 이동 경로, 일정, 지표·예산, 체크리스트, 표, 카탈로
 
 - 목업 화면에서 실행 오류가 나면 회의 화면이 한 번 자동으로 "오류 없이 다시 만들어줘"를 요청합니다(같은 목업은 한 번만).
 
-### 음성 인식 엔진 바꾸기
+### 화자 구분 음성 인식 (WhisperLiveKit)
 
-`src/lib/speech.ts` 의 `SpeechSource` 를 구현하면 됩니다(예: Whisper).
+마이크는 두 가지 엔진 중 고릅니다 (시작 화면 → 음성 입력 → 마이크 → 인식 엔진).
+
+| 엔진 | 누가 말했는지 | 필요한 것 |
+|---|---|---|
+| 브라우저 인식 | 회의 화면의 참석자 버튼을 직접 눌러 바꿈 | Chrome/Edge |
+| Whisper · 화자 자동 구분 | 마이크 하나로 목소리별 "화자 1~4"를 나눔. 회의 화면에서 화자 번호에 참석자 이름을 연결 | 아래 설치, NVIDIA GPU 권장 |
+
+설치 (한 번, 수 GB 다운로드). Windows 에서는 **WSL Ubuntu 안에** 설치합니다. 이 PC처럼 Windows 애플리케이션 제어(Smart App Control)가 켜져 있으면 NeMo·scikit-learn 등의 서명 없는 DLL 이 막혀 Windows 에서는 화자 분리가 뜨지 않기 때문입니다. sudo 는 필요 없습니다.
+
+```powershell
+wsl -d Ubuntu -e bash scripts/wsl-install-wlk.sh   # 도담이 폴더에서 실행
+```
+
+이 스크립트는 WSL 홈의 `~/.dodami-wlk` 에 uv(공식 GitHub 릴리스) → Python 3.12 → PyTorch(CUDA 12.9) → `whisperlivekit[diarization-sortformer]` 를 설치합니다.
+
+- 시작 화면에서 [켜기]를 누르면 도담이 서버가 WSL 안에서 `wlk --model large-v3-turbo --language ko --diarization --pcm-input` 을 `127.0.0.1:8765` 로 띄웁니다 (`server/wlk.ts`, 로그 `~/.dodami/wlk/server.log`). 처음에는 모델 다운로드로 몇 분 걸립니다.
+- 한 번 켜면 도담이 서버를 재시작해도 계속 떠 있습니다. GPU 메모리를 쓰므로 다 쓰면 [끄기].
+- 브라우저는 마이크 소리를 16kHz PCM 으로 바꿔 `/wlk/asr` (Vite 가 8765 로 넘김)로 보냅니다 (`src/lib/whisper.ts`).
+- 화자 번호는 연결 한 번 동안만 유지됩니다. 일시 정지는 연결을 유지하지만, 연결이 끊겨 다시 시작하면 번호가 새로 매겨집니다.
+- 화자 분리는 4명까지, 말이 겹치거나 아주 짧은 맞장구는 틀릴 수 있습니다.
+- 환경 변수: `DODAMI_WLK_RUNTIME`(Windows 기본 `wsl`, 그 밖은 `native`), `DODAMI_WLK_WSL_DISTRO`(Ubuntu), `DODAMI_WLK_WSL_DIR`(~/.dodami-wlk), `DODAMI_WLK_HOME`, `DODAMI_WLK_PYTHON`(native 용), `DODAMI_WLK_PORT`(8765), `DODAMI_WLK_MODEL`(large-v3-turbo), `DODAMI_WLK_LANGUAGE`(ko).
+
+다른 엔진을 붙이려면 `src/lib/speech.ts` 의 `SpeechSource` 를 구현하면 됩니다.
+
 
 ## 참고 프로젝트 · 이어서 하기
 

@@ -1,6 +1,6 @@
 // Astryx 공식 CLI 로 목업에 자주 쓰는 컴포넌트의 props 를 뽑아 짧은 참조 문서를 만든다.
 // 목업 생성기는 이 문서를 시스템 프롬프트에 넣어, AI 가 없는 props 를 지어내지 않게 한다.
-// Astryx 버전을 올릴 때: 아래 VERSION 을 바꾸고 (목업 CDN 주소도 생성된 json 의 version 을 따라감)  node scripts/build-astryx-ref.mjs
+// Astryx 버전을 올릴 때: 아래 VERSION 과 shared/astryxHtml.ts 의 ASTRYX_VERSION(목업 CDN 버전)을 같이 바꾸고  node scripts/build-astryx-ref.mjs
 import { exec } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { promisify } from 'node:util';

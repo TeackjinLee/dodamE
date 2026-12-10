@@ -194,13 +194,19 @@ export function buildCustomPreset(meeting: MeetingInfo, projectBrief?: string): 
 
   const personas: SimAgentDef[] = names.map((name, idx) => {
     const template = CUSTOM_ROLES[idx % CUSTOM_ROLES.length];
+    // 참석자에 소속·직급을 적어 두었으면 그 사람의 실제 역할로 페르소나를 만든다.
+    const profile = meeting.participantProfiles?.find((p) => p.name === name);
+    const given = [profile?.org, profile?.title].map((v) => (v ?? '').trim()).filter(Boolean).join(' ');
+    const role = given || template.role;
     return {
       id: `p${idx + 1}`,
       name,
-      role: template.role,
+      role,
       brief: [
-        `당신은 "${goal}" 회의를 진행하는 ${template.role} "${name}"이다.`,
-        `담당 관점: ${template.focus}`,
+        `당신은 "${goal}" 회의를 진행하는 ${role} "${name}"이다.`,
+        given
+          ? `담당 관점: ${given}의 입장에서 맡은 일과 이해관계를 기준으로 본다. 참고: ${template.focus}`
+          : `담당 관점: ${template.focus}`,
         `안건(${agenda.join(', ')})을 중심으로 구체적인 기획·화면·기능 기준, 예산·일정 트레이드오프를 제시하고 동료들과 논의해 합의안을 도출한다.`,
         projectBrief
           ? '참고 프로젝트의 실제 구조·기술·화면·파일 맥락에 맞춰 구체적이고 현실적인 용어로 논의한다.'

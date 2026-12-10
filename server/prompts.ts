@@ -1,4 +1,5 @@
 import type { CompactNode, MeetingInfo, Segment } from '../shared/types';
+import { participantLabel } from '../shared/types';
 
 export function fmtTime(ms: number) {
   const s = Math.floor(ms / 1000);
@@ -17,11 +18,18 @@ export function fmtGraph(nodes: CompactNode[]) {
     .join('\n');
 }
 
+/** 참석자 줄. 소속·직급을 적어 둔 사람은 "이름(소속 직급)" 으로 적는다. */
+function peopleLine(m: MeetingInfo) {
+  const profiles = m.participantProfiles ?? [];
+  if (profiles.length) return profiles.map(participantLabel).join(', ');
+  return m.participants.length ? m.participants.join(', ') : '(구분 안 함)';
+}
+
 function meetingHeader(m: MeetingInfo) {
   return [
     `회의 목표: ${m.goal || '(입력 안 함 — 처음 몇 분의 대화로 추정하고 direction.message 에서 확인을 요청)'}`,
     `안건: ${m.agenda.length ? m.agenda.map((a, i) => `${i + 1}. ${a}`).join(' / ') : '(없음)'}`,
-    `참석자: ${m.participants.length ? m.participants.join(', ') : '(구분 안 함)'}`,
+    `참석자: ${peopleLine(m)}`,
   ].join('\n');
 }
 
@@ -219,4 +227,36 @@ ${fmtSegments(p.recent)}`;
 ${p.instruction ? `진행자 지시: ${p.instruction}\n` : ''}
 [최근 발언]
 ${fmtSegments(p.recent)}`;
+}
+
+// ───────── 확정 발언 문맥 보정 (server/refine.ts) ─────────
+
+export function refineSystemPrompt(m: MeetingInfo, brief?: string) {
+  return `너는 한국어 회의 녹취를 다듬는 교정자다. 음성 인식(Whisper)이 잘못 들은 말을 회의 문맥으로 고친다.
+
+회의 목표: ${m.goal}
+안건: ${m.agenda.join(' / ') || '없음'}
+참석자: ${m.participants.join(', ') || '없음'}
+${projectSection(brief, '잘못 들은 제품·화면·기술 이름을 실제 이름으로 고친다')}
+
+절대로 하지 않는 것:
+- 숫자를 바꾸지 않는다. 날짜·금액·개수·시각을 고치거나 한글로 풀어쓰지 않는다.
+- 부정 표현을 바꾸지 않는다("안", "못", "없다", "아니다", "않다", "반대"의 유무를 유지한다).
+- 사람 이름을 넣거나 빼거나 다른 이름으로 바꾸지 않는다.
+- 화자를 판단하지 않는다. 화자는 이미 정해져 있다.
+- 문장을 요약·확장·합치지 않는다. 내용을 새로 만들지 않는다.
+
+하는 것:
+- 음성 인식이 잘못 들은 낱말만 고친다(예: "리엑트" → "React", "에이피아이" → "API", "도감이" → "도담이").
+- 띄어쓰기·맞춤법·조사만 고친다. 말버릇("어", "음")은 지워도 된다.
+- 고칠 데가 없으면 원문을 그대로 돌려준다.
+
+출력은 JSON 하나만, 설명 없이:
+{"corrections":[{"id":12,"text":"고친 문장"},{"id":13,"text":"원문 그대로"}]}`;
+}
+
+export function refineMessage(p: { segments: { sttId: number; raw: string; speaker?: string }[]; context?: { speaker?: string; text: string }[] }) {
+  const context = (p.context ?? []).map((c) => `- ${c.speaker ? `${c.speaker}: ` : ''}${c.text}`).join('\n');
+  const target = p.segments.map((s) => `- id=${s.sttId}${s.speaker ? ` (${s.speaker})` : ''}: ${s.raw}`).join('\n');
+  return `${context ? `앞 발언(문맥용, 고치지 말 것):\n${context}\n\n` : ''}고칠 발언:\n${target}\n\n위 각 id 에 대해 보정한 문장을 JSON 으로 돌려줘.`;
 }

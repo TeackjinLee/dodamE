@@ -1,10 +1,14 @@
 import express, { type Response } from 'express';
+import { networkInterfaces } from 'node:os';
 import { basename } from 'node:path';
 import type {
   CheckRequest,
   ConcludeRequest,
   MockupEvent,
   MockupRequest,
+  RefineRequest,
+  RefineResult,
+  RoomOpenResponse,
   SaveRequest,
   SimEvent,
   SimStartRequest,
@@ -22,7 +26,11 @@ import { createMockupGenerator, type MockupGenerator, type MockupGeneratorKind }
 import { getSimPreset, listSimPresets, MeetingSimulation, toPresetInfo } from './simulate';
 import { checkDir, enterMeetingBranch, inspectProject, listDirs, projectBrief, ProjectError, readSession } from './project';
 import { saveMeeting } from './storage';
+import { wlkStart, wlkStatus, wlkStop } from './wlk';
+import { attachSttBridge, sttStart, sttStatus, sttStop } from './stt';
+import { disposeRefine, refineMock, refineSegments } from './refine';
 import { analyzeProjectUi } from './uiAnalyze';
+import { closeAllRooms, joinRoom, openRoom, postChat, postLive, RoomError, roomInfo } from './room';
 
 const PORT = Number(process.env.DODAMI_SERVER_PORT ?? 8787);
 
@@ -30,6 +38,8 @@ let ai: MeetingAi | undefined;
 let mockup: MockupGenerator | undefined;
 let sim: MeetingSimulation | undefined;
 let mockupCfg: { kind: MockupGeneratorKind; model: string; projectBrief?: string } = { kind: 'template', model: 'opus' };
+// 확정 발언 문맥 보정(server/refine.ts)이 쓸 설정. 회의를 시작할 때 채운다.
+let refineCfg: { aiMode: 'claude' | 'mock'; model: string; brief?: string } = { aiMode: 'mock', model: 'sonnet' };
 
 function resetAllSessions() {
   ai?.reset?.();
@@ -40,6 +50,18 @@ function resetAllSessions() {
 
 const app = express();
 app.use(express.json({ limit: '40mb' }));
+
+// 공유 모드(DODAMI_SHARE=1)면 vite 가 사내망에 열린다. 서버는 그대로 127.0.0.1 에서 vite 프록시 요청만 받고,
+// 다른 컴퓨터(x-forwarded-for 가 로컬이 아닌 요청)는 회의방 참여·채팅 API 만 쓸 수 있게 막는다.
+const SHARED = process.env.DODAMI_SHARE === '1';
+const isLoopback = (ip: string) => /^(::1|127\.|::ffff:127\.)/.test(ip);
+const GUEST_API = /^\/api\/room\/(?!open$)[\w-]+(\/events|\/chat)?$/;
+app.use('/api', (req, res, next) => {
+  const fwd = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
+  const ip = fwd || req.socket.remoteAddress || '';
+  if (isLoopback(ip) || GUEST_API.test(req.baseUrl + req.path)) return next();
+  res.status(403).json({ kind: 'other', message: '이 기능은 진행자 컴퓨터에서만 쓸 수 있습니다.' });
+});
 
 function errInfo(e: unknown) {
   if (e instanceof AiError) return { kind: e.kind, message: e.message };
@@ -113,10 +135,15 @@ app.post('/api/meeting/start', (req, res) => {
   ai?.dispose();
   mockup?.dispose();
   mockup = undefined;
+  // 참석자: 이름만 있는 예전 형식과 소속·직급이 붙은 형식을 모두 받아 정리한다.
+  const profiles = (body.participantProfiles ?? [])
+    .map((p) => ({ name: String(p?.name ?? '').trim(), org: String(p?.org ?? '').trim() || undefined, title: String(p?.title ?? '').trim() || undefined }))
+    .filter((p) => p.name);
   const meeting = {
     goal: String(body.goal ?? '').trim(),
     agenda: (body.agenda ?? []).map(String).filter(Boolean),
-    participants: (body.participants ?? []).map(String).filter(Boolean),
+    participants: profiles.length ? profiles.map((p) => p.name) : (body.participants ?? []).map(String).filter(Boolean),
+    participantProfiles: profiles.length ? profiles : undefined,
   };
   // 참고 프로젝트: 맥락을 읽고, git 저장소면 feature/dodam-* 브랜치로 옮긴다.
   let project: StartResponse['project'];
@@ -140,14 +167,17 @@ app.post('/api/meeting/start', (req, res) => {
       return void sendError(res, e);
     }
   }
+  disposeRefine();
   if (body.aiMode === 'claude') {
     const models = { live: body.models?.live || 'sonnet', heavy: body.models?.heavy || 'opus' };
     ai = new ClaudeMeetingAi(meeting, models, brief);
-    const kind = body.mockupEngine === 'tailwind' ? 'claude' : body.mockupEngine === 'astryx' ? 'astryx' : 'blocks';
+    refineCfg = { aiMode: 'claude', model: models.live, brief };
+    const kind = body.mockupEngine === 'tailwind' ? 'claude' : body.mockupEngine === 'astryx' ? 'astryx' : 'forms';
     mockupCfg = { kind, model: models.heavy, projectBrief: brief };
   } else {
     ai = new MockMeetingAi(meeting);
     mockupCfg = { kind: 'template', model: '' };
+    refineCfg = { aiMode: 'mock', model: '' };
   }
   console.log(`[meeting] 시작: "${meeting.goal}" (${body.aiMode}, 목업 ${mockupCfg.kind})`);
   res.json({ ok: true, project } satisfies StartResponse);
@@ -306,13 +336,106 @@ app.post('/api/save', (req, res) => {
   }
 });
 
+// ───────── 회의방 (여러 사람이 채팅으로 함께) ─────────
+function roomError(res: Response, e: unknown) {
+  if (e instanceof RoomError) return void res.status(e.status).json({ kind: 'other', message: e.message });
+  sendError(res, e);
+}
+
+function lanAddresses() {
+  return Object.values(networkInterfaces())
+    .flat()
+    .filter((a) => a && a.family === 'IPv4' && !a.internal)
+    .map((a) => a!.address);
+}
+
+app.post('/api/room/open', (req, res) => {
+  try {
+    const room = openRoom(req.body?.meeting ?? { goal: '', agenda: [], participants: [] }, String(req.body?.hostName ?? ''));
+    const origin = /^https?:\/\/[\w.\-:[\]]+$/.test(String(req.body?.origin ?? '')) ? String(req.body.origin) : 'http://localhost:5173';
+    const port = new URL(origin).port;
+    const urls = [`${origin}/?join=${room.id}`];
+    if (SHARED) for (const ip of lanAddresses()) urls.push(`http://${ip}${port ? ':' + port : ''}/?join=${room.id}`);
+    res.json({ roomId: room.id, hostKey: room.hostKey, urls, shared: SHARED } satisfies RoomOpenResponse);
+  } catch (e) {
+    roomError(res, e);
+  }
+});
+
+app.get('/api/room/:id', (req, res) => {
+  try {
+    res.json(roomInfo(req.params.id));
+  } catch (e) {
+    roomError(res, e);
+  }
+});
+
+app.get('/api/room/:id/events', (req, res) => {
+  try {
+    joinRoom(req.params.id, req.query.name, req.query.key, res);
+  } catch (e) {
+    roomError(res, e);
+  }
+});
+
+app.post('/api/room/:id/chat', (req, res) => {
+  try {
+    res.json(postChat(req.params.id, req.body?.name, req.body?.text));
+  } catch (e) {
+    roomError(res, e);
+  }
+});
+
+app.post('/api/room/:id/live', (req, res) => {
+  try {
+    postLive(req.params.id, req.body?.key, req.body?.live ?? {});
+    res.json({ ok: true });
+  } catch (e) {
+    roomError(res, e);
+  }
+});
+
+// ───────── WhisperLiveKit (화자 구분 음성 인식) ─────────
+app.get('/api/wlk/status', async (_req, res) => res.json(await wlkStatus()));
+app.post('/api/wlk/start', async (_req, res) => res.json(await wlkStart()));
+app.post('/api/wlk/stop', async (_req, res) => res.json(await wlkStop()));
+
+// ───────── 로컬 음성 처리 서버 (Whisper + 화자 구분, stt/server.py) ─────────
+app.get('/api/stt/status', async (_req, res) => res.json(await sttStatus()));
+app.post('/api/stt/start', async (req, res) => res.json(await sttStart({ model: req.body?.model, diarization: req.body?.diarization })));
+app.post('/api/stt/stop', async (_req, res) => res.json(await sttStop()));
+
+// 확정 발언 문맥 보정. 원문(raw)과 보정본(text)을 따로 돌려준다. 숫자·부정·사람 이름·화자는 서버가 막는다.
+app.post('/api/stt/refine', async (req, res) => {
+  try {
+    const body = req.body as RefineRequest;
+    const segments = (body?.segments ?? [])
+      .map((s) => ({ sttId: Number(s?.sttId), raw: String(s?.raw ?? '').trim(), speaker: s?.speaker ? String(s.speaker) : undefined }))
+      .filter((s) => Number.isFinite(s.sttId) && s.raw);
+    if (!segments.length) return void res.json({ segments: [] } satisfies RefineResult);
+    const request: RefineRequest = {
+      meetingId: String(body?.meetingId ?? ''),
+      meeting: { goal: String(body?.meeting?.goal ?? ''), agenda: body?.meeting?.agenda ?? [], participants: body?.meeting?.participants ?? [] },
+      segments,
+      context: (body?.context ?? []).slice(-6),
+    };
+    const mock = (body?.aiMode ?? refineCfg.aiMode) !== 'claude';
+    res.json(mock ? refineMock(request) : await refineSegments(request, refineCfg.model || 'sonnet', refineCfg.brief));
+  } catch (e) {
+    sendError(res, e);
+  }
+});
+
 // 폴더 목록·프로젝트 파일을 읽는 API 가 있으므로 이 컴퓨터에서만 접속을 받는다.
 const server = app.listen(PORT, '127.0.0.1', () => console.log(`도담이 서버: http://127.0.0.1:${PORT}`));
+// 브라우저 마이크(PCM) ↔ 로컬 음성 처리 서버 WebSocket 다리
+attachSttBridge(server);
 
 function shutdown() {
   ai?.dispose();
   mockup?.dispose();
   sim?.dispose();
+  closeAllRooms();
   killLoginProc();
   server.close();
   process.exit(0);

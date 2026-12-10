@@ -1,5 +1,4 @@
 // 서버와 화면이 함께 쓰는 타입
-import type { MockupBlockSpec } from './mockupBlocks';
 
 export type NodeKind = 'agenda' | 'claim' | 'evidence' | 'question' | 'decision' | 'action';
 export const NODE_KINDS: NodeKind[] = ['agenda', 'claim', 'evidence', 'question', 'decision', 'action'];
@@ -25,6 +24,90 @@ export interface Segment {
   ts: number; // 회의 시작부터 지난 ms
   text: string;
   speaker?: string;
+  /** Whisper 화자 분리가 붙인 원래 번호(예: '화자 1'). 이름을 다시 연결할 때 쓴다. */
+  voice?: string;
+  /** 로컬 음성 처리 서버가 매긴 자막 번호(뒤늦은 수정을 맞춰 넣을 때 쓴다) */
+  sttId?: number;
+  /** Claude 문맥 보정 전 원문. 보정했을 때만 채운다(text 는 보정본). */
+  raw?: string;
+}
+
+/** WhisperLiveKit(로컬 Whisper + 화자 분리) 서버 상태 */
+export interface WlkStatus {
+  state: 'missing' | 'stopped' | 'starting' | 'ready' | 'error';
+  message?: string;
+  log?: string;
+  port: number;
+  model: string;
+  home: string;
+}
+
+/** 도담이 로컬 음성 처리 서버(stt/server.py) 상태 */
+export interface SttStatus {
+  state: 'missing' | 'stopped' | 'loading' | 'ready' | 'error';
+  message?: string;
+  log?: string;
+  port: number;
+  home: string;
+  /** 지금 쓰는(또는 쓰려는) Whisper 모델 이름 */
+  model: string;
+  modelLabel?: string;
+  language: string;
+  device?: 'cuda' | 'cpu' | string;
+  computeType?: string;
+  diarization?: string;
+  diarizationLabel?: string;
+  warnings?: string[];
+  loadMs?: Record<string, number>;
+  gpu?: { totalMiB: number; usedMiB: number; torchAllocatedMiB: number; torchReservedMiB: number } | null;
+  /** 고를 수 있는 모델 목록 */
+  models?: { name: string; label: string; note?: string; benchOnly?: boolean }[];
+}
+
+/** 로컬 음성 처리 서버가 확정한 발언 하나(원문). 보정본은 Segment.text 로 따로 둔다. */
+export interface SttFinal {
+  id: number;
+  startMs: number;
+  endMs: number;
+  speakerId: number;
+  raw: string;
+}
+
+/** 로컬 음성 처리 서버 → 브라우저 이벤트 */
+export type SttEvent =
+  | ({ type: 'ready' } & SttStatus)
+  | { type: 'hotwords'; terms: string[] }
+  | { type: 'partial'; id: number; startMs: number; endMs: number; text: string }
+  | { type: 'final'; id: number; startMs: number; endMs: number; text: string; speakerId: number | null; decodeMs?: number; latencyMs?: number }
+  | { type: 'revision'; id: number; speakerId?: number; text?: string }
+  | { type: 'metrics'; audioSec: number; finals: number; decodeMsMedian: number | null; latencyMsMedian: number | null; gpu?: SttStatus['gpu'] }
+  | { type: 'error'; message: string; fatal?: boolean }
+  | { type: 'ready_to_stop' }
+  | { type: 'pong' };
+
+/** 확정 발언 문맥 보정 요청 */
+export interface RefineRequest {
+  meetingId: string;
+  meeting: MeetingInfo;
+  /** 보정할 확정 발언들(원문) */
+  segments: { sttId: number; raw: string; speakerId?: number; speaker?: string }[];
+  /** 앞 발언 몇 개(문맥용, 보정하지 않는다) */
+  context?: { speaker?: string; text: string }[];
+  aiMode?: AiMode;
+}
+
+export interface RefinedSegment {
+  sttId: number;
+  raw: string;
+  /** 실제로 쓸 글자. 검사에 걸리면 원문과 같다. */
+  text: string;
+  changed: boolean;
+  /** 보정을 받아들이지 않은 이유 */
+  reason?: string;
+}
+
+export interface RefineResult {
+  segments: RefinedSegment[];
 }
 
 export interface CompactNode {
@@ -37,15 +120,33 @@ export interface CompactNode {
   sourceSegIds?: number[];
 }
 
+/** 참석자 한 명. 이름만 필수이고 소속·직급은 적으면 AI 맥락과 머리말에 쓰인다. */
+export interface ParticipantProfile {
+  name: string;
+  /** 소속 (팀·부서·회사) */
+  org?: string;
+  /** 직급·직책 */
+  title?: string;
+}
+
 export interface MeetingInfo {
   goal: string;
   agenda: string[];
+  /** 화자 이름 목록. 화자 버튼·색·담당자 찾기가 이 문자열을 그대로 쓴다. */
   participants: string[];
+  /** 이름에 딸린 소속·직급. participants 와 같은 순서이며, 예전 회의에는 없을 수 있다. */
+  participantProfiles?: ParticipantProfile[];
+}
+
+/** "지은(디자인팀 팀장)" 처럼 사람을 한 줄로 적는다. 소속·직급이 없으면 이름만. */
+export function participantLabel(p: ParticipantProfile): string {
+  const extra = [p.org, p.title].map((s) => (s ?? '').trim()).filter(Boolean).join(' ');
+  return extra ? `${p.name}(${extra})` : p.name;
 }
 
 export type AiMode = 'claude' | 'mock';
 
-export type MockupEngine = 'blocks' | 'astryx' | 'tailwind';
+export type MockupEngine = 'forms' | 'astryx' | 'tailwind';
 
 export interface StartRequest extends MeetingInfo {
   aiMode: AiMode;
@@ -164,7 +265,8 @@ export interface MockupRequest {
   instruction?: string;
   recent: Segment[];
   revise: boolean;
-  previousBlocks?: MockupBlockSpec;
+  /** 수정 요청 때 직전 양식 목업의 화면 데이터(JSON). 자유형 목업이면 없다. */
+  previousSpec?: unknown;
 }
 
 export type MockupEvent =
@@ -323,4 +425,50 @@ export interface ClaudeAuthStatus {
   loginOutput?: string;
   loginError?: string;
   needsCode?: boolean;
+}
+
+// ───────── 회의방: 여러 사람이 채팅으로 같은 화면을 함께 만든다 ─────────
+export interface RoomChat {
+  id: number;
+  name: string;
+  text: string;
+  ts: number;
+}
+
+/** 진행자 화면이 올리는 회의 상태. 바뀐 항목만 보내고 받는 쪽이 합친다. */
+export interface RoomLive {
+  transcript?: Segment[];
+  nodes?: SessionSnapshot['nodes'];
+  edges?: SessionSnapshot['edges'];
+  direction?: Direction | null;
+  suggests?: MockupSuggest[];
+  conclusion?: ConclusionSummary;
+  mockups?: { topic: string; html: string }[];
+  mockGen?: { topic: string; chars: number; revise: boolean } | null;
+  busy?: boolean;
+}
+
+export interface RoomInfo {
+  roomId: string;
+  meeting: MeetingInfo;
+  hostName: string;
+  people: string[];
+  live: RoomLive;
+  chat: RoomChat[];
+}
+
+export type RoomEvent =
+  | { t: 'hello'; room: RoomInfo }
+  | { t: 'chat'; msg: RoomChat }
+  | { t: 'live'; live: RoomLive }
+  | { t: 'people'; people: string[] }
+  | { t: 'closed' };
+
+export interface RoomOpenResponse {
+  roomId: string;
+  hostKey: string;
+  /** 초대 링크 후보 (같은 컴퓨터용 localhost 와, 공유 모드면 사내망 주소) */
+  urls: string[];
+  /** 다른 컴퓨터에서도 들어올 수 있게 켜져 있는지 (DODAMI_SHARE=1) */
+  shared: boolean;
 }

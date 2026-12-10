@@ -3,6 +3,8 @@ import { Button, Icon, ProgressBar, StatusDot, Switch, Text, Token, TopNav } fro
 import { Heading } from '@astryxdesign/core/Text';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Dodami } from './Dodami';
+import type { ParticipantProfile } from '../../../shared/types';
+import { participantLabel } from '../../../shared/types';
 import {
   ArrowDownTrayIcon,
   ArrowRightStartOnRectangleIcon,
@@ -74,6 +76,8 @@ export function GoalBar(props: {
   project?: { name: string; path: string; branch?: string; uiScreens?: string[] };
   goal: string;
   participants: string[];
+  /** 참석자의 소속·직급. 있으면 머리말에 "이름(소속 직급)" 으로 보여 준다. */
+  participantProfiles?: ParticipantProfile[];
   elapsed: string;
   score: number;
   statusLabel: string;
@@ -111,7 +115,7 @@ export function GoalBar(props: {
             )}
             {props.participants.length > 0 && (
               <Text type="supporting" color="secondary" className="goalbar-people">
-                {props.participants.join(' · ')}
+                {props.participantProfiles?.length ? props.participantProfiles.map(participantLabel).join(' · ') : props.participants.join(' · ')}
               </Text>
             )}
           </HStack>

@@ -17,7 +17,7 @@ export function MockupDemo({ dialog = false }: { dialog?: boolean }) {
         onChange={(value) => value && setActive(value)}
         width={190}
       />
-      <iframe title={`${current.label} 시연`} sandbox="" srcDoc={current.html} />
+      <iframe title={`${current.label} 시연`} sandbox="allow-scripts" srcDoc={current.html} />
     </div>
   );
 }

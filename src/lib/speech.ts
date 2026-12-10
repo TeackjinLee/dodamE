@@ -4,9 +4,20 @@
 import type { AiMode, MeetingInfo, SimEvent, SimStartResponse } from '../../shared/types';
 import { ApiError, postJson, streamNdjson } from './api';
 
+/** 로컬 음성 처리 서버가 확정 자막에 함께 주는 위치 정보 */
+export interface SpeechMeta {
+  /** 음성 처리 서버가 매긴 자막 번호. 뒤늦은 수정(revision)을 같은 발언에 맞춰 넣을 때 쓴다. */
+  sttId?: number;
+  startMs?: number;
+  endMs?: number;
+}
+
 export interface SpeechCallbacks {
-  onInterim(text: string, speaker?: string): void;
-  onFinal(text: string, speaker?: string): void;
+  /** voice: 화자 분리가 붙인 번호(예: '화자 1'). 이름은 회의 화면에서 연결한다. */
+  onInterim(text: string, speaker?: string, voice?: string): void;
+  onFinal(text: string, speaker?: string, voice?: string, meta?: SpeechMeta): void;
+  /** 이미 확정한 발언의 화자·글자가 뒤늦게 바뀌었을 때 (로컬 음성 처리 서버만 보낸다) */
+  onRevise?(sttId: number, patch: { voice?: string; text?: string }): void;
   onState(state: 'running' | 'paused' | 'stopped', message?: string): void;
   onError?(err: ApiError): void;
 }

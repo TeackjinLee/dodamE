@@ -9,18 +9,24 @@
     "dev:server": "tsx watch server/index.ts",
     "dev:web": "vite",
     "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:whisper": "node scripts/whisper-smoke.mjs",
+    "test:stt": "node scripts/stt-smoke.mjs",
+    "test:stt-bench": "node scripts/stt-bench.mjs",
+    "test:refine": "node --import tsx --test server/refine.test.ts"
   },
   "dependencies": {
     "@astryxdesign/core": "^0.7.21",
     "@astryxdesign/theme-neutral": "^0.7.21",
     "@dagrejs/dagre": "^1.1.4",
     "@heroicons/react": "^2.2.0",
+    "@types/ws": "^8.18.2",
     "@xyflow/react": "^12.8.0",
     "express": "^5.1.0",
     "html-to-image": "^1.11.13",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "ws": "^8.23.2"
   },
   "overrides": {
     "rollup": "npm:@rollup/wasm-node@^4"

@@ -13,6 +13,19 @@ export interface Settings {
   /** 참고 프로젝트 폴더 (비우면 프로젝트 없이 회의) */
   projectPath: string;
   recentProjects: string[];
+  /**
+   * 마이크 인식 엔진
+   *  - browser  브라우저(Chrome) 음성 인식. 화자 구분 없음.
+   *  - whisper  WhisperLiveKit (기존 방식, 그대로 유지)
+   *  - local    도담이 로컬 음성 처리 서버 (stt/server.py, 모델 교체·전문 용어 힌트·수정 이벤트)
+   */
+  micEngine: 'browser' | 'whisper' | 'local';
+  /** local 엔진이 쓸 Whisper 모델 */
+  sttModel: string;
+  /** local 엔진의 화자 구분 방식 (auto | nemotron | sortformer | pyannote | off) */
+  sttDiarization: string;
+  /** 채팅 회의에서 내 이름 (진행자·참여자 공통) */
+  myName: string;
 }
 
 const KEY = 'dodami-settings-v1';
@@ -21,18 +34,26 @@ export const DEFAULT_SETTINGS: Settings = {
   aiMode: 'claude',
   liveModel: 'sonnet',
   heavyModel: 'opus',
-  mockupEngine: 'blocks',
+  mockupEngine: 'forms',
   autoUpdate: true,
   intervalSec: 30,
   wakeNames: DEFAULT_WAKE_NAMES,
   followView: true,
   projectPath: '',
   recentProjects: [],
+  micEngine: 'browser',
+  sttModel: 'large-v3-turbo',
+  sttDiarization: 'auto',
+  myName: '',
 };
 
 export function loadSettings(): Settings {
   try {
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+    const s: Settings = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') };
+    // 없어진 목업 엔진(예전 'blocks')이 저장돼 있으면 기본값으로 돌린다.
+    if (!['forms', 'astryx', 'tailwind'].includes(s.mockupEngine)) s.mockupEngine = DEFAULT_SETTINGS.mockupEngine;
+    if (!['browser', 'whisper', 'local'].includes(s.micEngine)) s.micEngine = DEFAULT_SETTINGS.micEngine;
+    return s;
   } catch {
     return DEFAULT_SETTINGS;
   }

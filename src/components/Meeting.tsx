@@ -14,7 +14,7 @@ import {
   type Edge,
 } from '@xyflow/react';
 import { toPng } from 'html-to-image';
-import { readMockupBlockSpec } from '../../shared/mockupBlocks';
+import { readMockupSpec } from '../../shared/astryxHtml';
 import { useEffect, useRef, useState } from 'react';
 import {
   DIRECTION_LABEL,
@@ -31,10 +31,15 @@ import {
   type MockupSuggest,
   type NodeKind,
   type ProjectRef,
+  type RoomChat,
+  type RoomEvent,
+  type RoomLive,
   type SessionSnapshot,
   type SaveRequest,
   type Segment,
   type Trigger,
+  type RefineRequest,
+  type RefineResult,
   type UpdateEvent,
   type UpdateRequest,
 } from '../../shared/types';
@@ -43,8 +48,11 @@ import { findEvidenceSegments, pickBatchSources } from '../lib/evidence';
 import { placeNode, relayout } from '../lib/layout';
 import { buildResultSheetFromMeeting } from '../lib/resultState';
 import type { Settings } from '../lib/settings';
-import { MicSource, ReplaySource, SimSource, parseScript, type SpeechSource } from '../lib/speech';
+import { MicSource, ReplaySource, SimSource, parseScript, type SpeechMeta, type SpeechSource } from '../lib/speech';
+import { WhisperSource } from '../lib/whisper';
+import { SttSource } from '../lib/sttLive';
 import { detectWake, type WakeCall } from '../lib/wake';
+import { listenRoom, openRoom, pushLive, sendChat } from '../lib/room';
 import { nodeTypes, type MeetingFlowNode } from './MeetingNode';
 import {
   AppShell,
@@ -53,6 +61,7 @@ import {
   Icon,
   SegmentedControl,
   SegmentedControlItem,
+  Selector,
   StatusDot,
   Text,
   TextInput,
@@ -63,7 +72,7 @@ import {
 } from '@astryxdesign/core';
 import { Heading } from '@astryxdesign/core/Text';
 import { HStack, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, VStack } from '@astryxdesign/core/Layout';
-import { BoltIcon, ChevronLeftIcon, ChevronRightIcon, PaintBrushIcon, PauseIcon, PlayIcon, SparklesIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { BoltIcon, ChatBubbleLeftRightIcon, ChevronLeftIcon, ChevronRightIcon, LinkIcon, PaintBrushIcon, PauseIcon, PlayIcon, SparklesIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { ConclusionModal, LoadingStatus, NodeEditModal, RateLimitModal } from './Modals';
 import { KanbanBoard } from './v4/KanbanBoard';
 import { GoalBar, MeetingTopNav } from './v4/MeetingHeader';
@@ -160,6 +169,10 @@ export function Meeting(props: Props) {
 
 function MeetingInner({ meeting, input, settings, onSettings, onExit, project, resume }: Props) {
   const rf = useReactFlow();
+  // 회의방: 진행자는 AI 를 돌리고 화면 상태를 올린다. 참여자(guest)는 받은 화면을 보고 채팅만 보낸다.
+  const guest = input.kind === 'guest' ? input : undefined;
+  const typing = input.kind === 'chat' || input.kind === 'guest';
+  const myName = input.kind === 'chat' || input.kind === 'guest' ? input.name : settings.myName.trim() || '진행자';
   const [restored] = useState(() => restoreFlow(resume));
   const [nodes, setNodes, onNodesChange] = useNodesState<MeetingFlowNode>(restored.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(restored.edges);
@@ -183,6 +196,76 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
   const [speaker, setSpeaker] = useState<string>();
   const speakerRef = useRef<string | undefined>(undefined);
   speakerRef.current = speaker;
+  // Whisper 화자 분리: '화자 1' → 참석자 이름. 회의 중에 연결하면 지난 발언 이름도 바뀐다.
+  const whisper = input.kind === 'mic' && input.engine === 'whisper';
+  // 목소리로 화자를 나누는 엔진(WhisperLiveKit·로컬 음성 처리 서버) 모두 화자 번호 ↔ 이름 연결이 필요하다.
+  const speakerSplit = input.kind === 'mic' && (input.engine === 'whisper' || input.engine === 'local');
+  const [sttMetrics, setSttMetrics] = useState<{ latencyMsMedian: number | null; gpu?: { usedMiB: number; totalMiB: number } | null }>();
+  const [voiceMap, setVoiceMap] = useState<Record<string, string>>({});
+  const voiceMapRef = useRef(voiceMap);
+  voiceMapRef.current = voiceMap;
+  const [voices, setVoices] = useState<string[]>(() => [...new Set((resume?.transcript ?? []).map((s) => s.voice).filter((v): v is string => !!v))]);
+  const nameOf = (voice?: string) => (voice ? voiceMapRef.current[voice] || voice : undefined);
+  const noteVoice = (voice?: string) => {
+    if (voice) setVoices((vs) => (vs.includes(voice) ? vs : [...vs, voice].sort()));
+  };
+  const assignVoice = (voice: string, name: string) => {
+    setVoiceMap((m) => ({ ...m, [voice]: name }));
+    transcriptRef.current = transcriptRef.current.map((s) => (s.voice === voice ? { ...s, speaker: name || voice } : s));
+    setTranscript(transcriptRef.current);
+  };
+  /** 문맥 보정을 이미 보낸 자막 번호 (두 번 보내지 않는다) */
+  const refinedIds = useRef(new Set<number>());
+  const [refineNote, setRefineNote] = useState<string>();
+
+  /**
+   * 확정 발언 문맥 보정: 원문은 Segment.raw 에 남기고 보정본을 text 로 바꾼다.
+   * 숫자·부정 표현·사람 이름·화자는 서버(server/refine.ts)가 코드로 막는다.
+   */
+  const runRefine = async () => {
+    const todo = transcriptRef.current.filter((s) => s.sttId !== undefined && !refinedIds.current.has(s.sttId)).slice(0, 10);
+    if (todo.length < 2) return;
+    for (const s of todo) refinedIds.current.add(s.sttId!);
+    const context = transcriptRef.current.filter((s) => !todo.includes(s)).slice(-4).map((s) => ({ speaker: s.speaker, text: s.text }));
+    try {
+      const result = await postJson<RefineResult>('/api/stt/refine', {
+        meetingId: String(startedAt),
+        meeting: { goal: meeting.goal, agenda: meeting.agenda, participants: meeting.participants },
+        segments: todo.map((s) => ({ sttId: s.sttId!, raw: s.raw ?? s.text, speaker: s.speaker })),
+        context,
+        aiMode: settings.aiMode,
+      } satisfies RefineRequest);
+      const byId = new Map(result.segments.map((r) => [r.sttId, r]));
+      let changed = 0;
+      let blocked = 0;
+      transcriptRef.current = transcriptRef.current.map((s) => {
+        const r = s.sttId === undefined ? undefined : byId.get(s.sttId);
+        if (!r) return s;
+        if (r.reason) blocked++;
+        if (!r.changed) return s;
+        changed++;
+        return { ...s, raw: r.raw, text: r.text };
+      });
+      if (changed) setTranscript(transcriptRef.current);
+      setRefineNote(changed || blocked ? `문맥 보정 ${changed}건${blocked ? ` · 원문 유지 ${blocked}건` : ''}` : undefined);
+    } catch {
+      // 보정은 거들기만 하는 기능이다. 실패하면 원문을 그대로 쓰고 다시 시도하지 않는다.
+      setRefineNote('문맥 보정을 하지 못해 원문을 그대로 씁니다');
+    }
+  };
+
+  /** 음성 처리 서버가 뒤늦게 고친 화자·글자를 이미 기록한 발언에 맞춰 넣는다. */
+  const reviseSegment = (sttId: number, patch: { voice?: string; text?: string }) => {
+    noteVoice(patch.voice);
+    let hit = false;
+    transcriptRef.current = transcriptRef.current.map((s) => {
+      if (s.sttId !== sttId) return s;
+      hit = true;
+      const voice = patch.voice ?? s.voice;
+      return { ...s, ...(patch.text ? { text: patch.text } : {}), ...(voice ? { voice, speaker: nameOf(voice) ?? voice } : {}) };
+    });
+    if (hit) setTranscript(transcriptRef.current);
+  };
   const [sourceState, setSourceState] = useState<'running' | 'paused' | 'stopped'>('stopped');
   const sourceRef = useRef<SpeechSource | undefined>(undefined);
   const [replayProgress, setReplayProgress] = useState<{ i: number; n: number }>();
@@ -241,7 +324,8 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
   } | null>(null);
   const [conclLog, setConclLog] = useState<ConclusionAnswer[]>(resume?.decisionsLog ?? []);
   const [finalSummary, setFinalSummary] = useState<ConclusionSummary | undefined>(resume?.conclusion);
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setEditingRaw] = useState<string | null>(null);
+  const setEditing = (id: string | null) => (guest && id ? showToast('도식 편집은 진행자 화면에서 합니다. 채팅으로 요청해 주세요.') : setEditingRaw(id));
   // 카드 > 아이콘 클릭 시 강조할 근거 자막 상태
   const [evidence, setEvidence] = useState<{ nodeId: string; label: string; segIds: number[]; idx: number; tick: number } | null>(null);
 
@@ -446,6 +530,10 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
   const unsentSegments = () => transcriptRef.current.filter((s) => s.id > lastSentRef.current && !wakeSegIds.current.has(s.id));
 
   const runUpdate = async (trigger: Trigger, command?: string) => {
+    if (guest) {
+      if (trigger !== 'auto') say(`도담아 ${command || '지금까지 이야기 바로 반영해줘'}`);
+      return;
+    }
     if (busyRef.current) {
       if (trigger !== 'auto') {
         const prev = pendingRef.current?.command;
@@ -495,6 +583,7 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
 
   // ───────── 방향성 점검 ─────────
   const openCheck = async () => {
+    if (guest) return say('도담아 우리 회의 방향 잘 가고 있어?');
     setCheck({ loading: true });
     // 아직 도식에 반영 안 된 발언은 참고로만 보내고, 다음 갱신 때 도식용으로 다시 보낸다.
     const newSegments = unsentSegments();
@@ -553,6 +642,7 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
     }
   };
   const openConclusion = () => {
+    if (guest) return say('도담아 결론 정리해줘');
     if (concl?.loading) {
       showToast('결론을 정리하는 중입니다. 대화를 계속하셔도 됩니다.');
       return;
@@ -567,18 +657,19 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
 
   // ───────── 목업 ─────────
   const generateMockup = async (topic: string, instruction: string | undefined, revise: boolean) => {
+    if (guest) return say(revise ? `도담아 목업 ${instruction ?? ''} 수정해줘` : `도담아 ${topic} 목업 만들어줘`);
     if (mockGenRef.current) return showToast('목업을 만드는 중입니다. 끝나면 다시 요청해 주세요.');
     const previous = revise ? mockupsRef.current.at(-1) : undefined;
     revise = !!previous;
     const baseTopic = previous?.topic ?? topic;
-    const previousBlocks = previous ? readMockupBlockSpec(previous.html) : undefined;
+    const previousSpec = previous ? readMockupSpec(previous.html) : undefined;
     setMockOpen(true);
     setMockGen({ topic: baseTopic, chars: 0, revise });
     const recent = transcriptRef.current.filter((s) => !wakeSegIds.current.has(s.id)).slice(-12);
     let html: string | undefined;
     try {
       await ensureServerMeeting();
-      await streamNdjson<MockupEvent>('/api/mockup', { topic: baseTopic, instruction, recent, revise, previousBlocks }, (ev) => {
+      await streamNdjson<MockupEvent>('/api/mockup', { topic: baseTopic, instruction, recent, revise, previousSpec }, (ev) => {
         if (ev.t === 'progress') setMockGen((g) => (g ? { ...g, chars: ev.chars } : g));
         else if (ev.t === 'html') html = ev.html;
         else if (ev.t === 'error') throw new ApiError(ev.message, ev.kind);
@@ -601,6 +692,7 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
   // Astryx 목업이 실행 중 오류를 알리면(iframe → postMessage) 같은 화면을 한 번 자동으로 고친다.
   const autoFixedRef = useRef(new Set<string>());
   const onMockupError = (message: string) => {
+    if (guest) return; // 고치는 요청은 진행자 화면 한 곳에서만 보낸다
     const cur = mockupsRef.current[mockIdx];
     if (!cur || mockGenRef.current || mockIdx !== mockupsRef.current.length - 1) return;
     if (autoFixedRef.current.has(cur.html)) return void showToast(`목업 실행 오류: ${message}`);
@@ -621,6 +713,133 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
   const topicFromCommand = (cmd: string) =>
     cmd.replace(/(목업|시안)\s*(좀)?\s*(만들어|그려|보여)\s*(줘|주세요|줄래)?\.?/g, '').replace(/\s+/g, ' ').trim() || suggests.at(-1)?.topic || '회의에서 이야기한 화면';
 
+  // ───────── 회의방: 채팅과 화면 공유 ─────────
+  const roomRef = useRef<{ id: string; key?: string } | undefined>(guest ? { id: guest.roomId } : undefined);
+  const [invite, setInvite] = useState<{ urls: string[]; shared: boolean } | null>(null);
+  const [people, setPeople] = useState<string[]>(guest?.room.people ?? []);
+  const [roomOnline, setRoomOnline] = useState(false);
+  const [chatText, setChatText] = useState('');
+  const lastChatRef = useRef(0);
+  const hostOnline = people.some((p) => p.endsWith('(진행자)'));
+
+  /** 채팅 한 줄을 회의방에 보낸다. 진행자 화면이 받아 발언으로 넣고, 도담이 호출이면 처리한다. */
+  const say = (text: string) => {
+    const r = roomRef.current;
+    if (!r) return showToast('회의방에 아직 연결되지 않았습니다.');
+    sendChat(r.id, myName, text).catch((e) => showToast(`채팅을 보내지 못했습니다: ${errText(e)}`));
+  };
+  const submitChat = () => {
+    const t = chatText.trim();
+    if (!t) return;
+    setChatText('');
+    say(t);
+  };
+
+  const copyInvite = async () => {
+    if (!invite) return;
+    const url = invite.urls.at(-1)!;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast(`초대 링크를 복사했습니다: ${url}${invite.shared ? '' : ' (같은 컴퓨터에서만 열립니다)'}`);
+    } catch {
+      window.prompt('초대 링크', url);
+    }
+  };
+
+  // 참여자 화면: 진행자가 올린 회의 상태를 그대로 그린다.
+  const applyLive = (live: RoomLive) => {
+    if (live.transcript) {
+      transcriptRef.current = live.transcript;
+      setTranscript(live.transcript);
+    }
+    if (live.nodes || live.edges) {
+      const f = restoreFlow({ nodes: live.nodes ?? snapNodes(), edges: live.edges ?? snapEdges() } as SessionSnapshot);
+      setNodes(f.nodes);
+      setEdges(f.edges);
+    }
+    if ('direction' in live) setDirection(live.direction ?? null);
+    if (live.suggests) setSuggests(live.suggests);
+    if ('conclusion' in live) setFinalSummary(live.conclusion);
+    if (live.mockups) {
+      const grew = live.mockups.length > mockupsRef.current.length;
+      setMockups(live.mockups);
+      if (grew) {
+        setMockIdx(live.mockups.length - 1);
+        setMockOpen(true);
+      }
+    }
+    if ('mockGen' in live) {
+      setMockGen(live.mockGen ?? null);
+      if (live.mockGen) setMockOpen(true);
+    }
+    if (typeof live.busy === 'boolean') setBusy(live.busy);
+  };
+
+  const onRoomEvent = (ev: RoomEvent) => {
+    if (ev.t === 'people') setPeople(ev.people);
+    else if (ev.t === 'closed') showToast('진행자가 회의방을 닫았습니다.');
+    else if (ev.t === 'hello') {
+      setPeople(ev.room.people);
+      // 다시 붙을 때 이미 받은 채팅을 또 발언으로 넣지 않는다.
+      lastChatRef.current = Math.max(lastChatRef.current, ...ev.room.chat.map((c) => c.id));
+      if (guest) applyLive(ev.room.live);
+    } else if (ev.t === 'live') {
+      if (guest) applyLive(ev.live);
+    } else if (ev.t === 'chat' && !guest && ev.msg.id > lastChatRef.current) {
+      lastChatRef.current = ev.msg.id;
+      latest.current.onChat(ev.msg);
+    }
+  };
+  const roomEventRef = useRef(onRoomEvent);
+  roomEventRef.current = onRoomEvent;
+
+  // 진행자는 회의방을 열고, 참여자는 받은 방에 붙는다.
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let cancelled = false;
+    const listen = (id: string, who: { name?: string; key?: string }) =>
+      listenRoom(id, who, (ev) => roomEventRef.current(ev), setRoomOnline);
+    if (guest) stop = listen(guest.roomId, { name: myName });
+    else
+      openRoom(meeting, myName)
+        .then((r) => {
+          if (cancelled) return;
+          roomRef.current = { id: r.roomId, key: r.hostKey };
+          setInvite({ urls: r.urls, shared: r.shared });
+          stop = listen(r.roomId, { key: r.hostKey });
+        })
+        .catch((e) => showToast(`회의방을 열지 못했습니다: ${errText(e)}`));
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, []);
+
+  // 진행자: 회의 상태가 바뀌면 잠시 모았다가 참여자에게 올린다. 목업 HTML 은 바뀔 때만 보낸다.
+  const sentMockupsRef = useRef<unknown>(undefined);
+  useEffect(() => {
+    const r = roomRef.current;
+    if (guest || !r?.key) return;
+    const t = window.setTimeout(() => {
+      const live: RoomLive = {
+        transcript: transcriptRef.current,
+        nodes: snapNodes(),
+        edges: snapEdges(),
+        direction,
+        suggests,
+        conclusion: finalSummary,
+        mockGen,
+        busy,
+      };
+      if (sentMockupsRef.current !== mockups) {
+        live.mockups = mockups;
+        sentMockupsRef.current = mockups;
+      }
+      pushLive(r.id, r.key!, live).catch(() => {});
+    }, 400);
+    return () => clearTimeout(t);
+  }, [invite, transcript, nodes, edges, direction, suggests, finalSummary, mockups, mockGen, busy, people.length]);
+
   // ───────── 호출 명령 ─────────
   const handleWake = (w: WakeCall) => {
     showToast(`🌿 도담이 호출: ${w.command || '(바로 반영)'}`);
@@ -638,8 +857,16 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
     }
   };
 
-  const onFinal = (text: string, sp?: string) => {
-    const seg: Segment = { id: ++segIdRef.current, ts: Date.now() - startedAt, text, speaker: sp ?? speakerRef.current };
+  const onFinal = (text: string, sp?: string, voice?: string, meta?: SpeechMeta) => {
+    noteVoice(voice);
+    const seg: Segment = {
+      id: ++segIdRef.current,
+      ts: meta?.startMs !== undefined && input.kind === 'mic' ? meta.startMs : Date.now() - startedAt,
+      text,
+      speaker: sp ?? nameOf(voice) ?? speakerRef.current,
+      ...(voice ? { voice } : {}),
+      ...(meta?.sttId !== undefined ? { sttId: meta.sttId } : {}),
+    };
     transcriptRef.current = [...transcriptRef.current, seg];
     setTranscript(transcriptRef.current);
     const wake = detectWake(text, settings.wakeNames, mockupsRef.current.length > 0);
@@ -655,6 +882,7 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
   const submitTyped = () => {
     const t = cmdText.trim();
     setCmdText('');
+    if (guest) return void runUpdate('button', t || undefined);
     if (!t) return void runUpdate('button');
     const w = detectWake(`도담아 ${t}`, ['도담아'], mockupsRef.current.length > 0)!;
     handleWake(w);
@@ -715,7 +943,24 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
     }
   };
 
+  function snapNodes(): SessionSnapshot['nodes'] {
+    return nodesRef.current.map((n) => ({
+      id: n.id,
+      kind: n.data.kind,
+      label: n.data.label,
+      detail: n.data.detail,
+      parent: n.data.parent,
+      sourceSegIds: n.data.sourceSegIds,
+      x: Math.round(n.position.x),
+      y: Math.round(n.position.y),
+    }));
+  }
+  function snapEdges(): SessionSnapshot['edges'] {
+    return edgesRef.current.map((e) => ({ from: e.source, to: e.target, label: typeof e.label === 'string' ? e.label : undefined, tree: !!(e.data as any)?.tree }));
+  }
+
   const save = async (summary?: ConclusionSummary) => {
+    if (guest) return showToast('저장은 진행자 화면에서 합니다.');
     const conclusion = summary ?? finalSummary;
     const session: SessionSnapshot = {
       version: 1,
@@ -724,17 +969,8 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
       savedAt: Date.now(),
       branch: project?.branch,
       transcript: transcriptRef.current,
-      nodes: nodesRef.current.map((n) => ({
-        id: n.id,
-        kind: n.data.kind,
-        label: n.data.label,
-        detail: n.data.detail,
-        parent: n.data.parent,
-        sourceSegIds: n.data.sourceSegIds,
-        x: Math.round(n.position.x),
-        y: Math.round(n.position.y),
-      })),
-      edges: edgesRef.current.map((e) => ({ from: e.source, to: e.target, label: typeof e.label === 'string' ? e.label : undefined, tree: !!(e.data as any)?.tree })),
+      nodes: snapNodes(),
+      edges: snapEdges(),
       mockups,
       decisionsLog: conclLog,
       conclusion,
@@ -765,14 +1001,17 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
   };
 
   // ───────── 최신 함수 보관 (타이머·음성 콜백용) ─────────
-  const latest = useRef({ runUpdate, onFinal, handleAiError });
-  latest.current = { runUpdate, onFinal, handleAiError };
+  const onChat = (msg: RoomChat) => onFinal(msg.text, msg.name);
+  const latest = useRef({ runUpdate, onFinal, handleAiError, onChat, reviseSegment, runRefine });
+  latest.current = { runUpdate, onFinal, handleAiError, onChat, reviseSegment, runRefine };
 
   // 음성 입력 시작
   useEffect(() => {
+    if (input.kind === 'chat' || input.kind === 'guest') return;
     const cb = {
-      onInterim: (t: string, sp?: string) => setInterim(t ? { text: t, speaker: sp } : null),
-      onFinal: (t: string, sp?: string) => latest.current.onFinal(t, sp),
+      onInterim: (t: string, sp?: string, voice?: string) => setInterim(t ? { text: t, speaker: sp ?? nameOf(voice) } : null),
+      onFinal: (t: string, sp?: string, voice?: string, meta?: SpeechMeta) => latest.current.onFinal(t, sp, voice, meta),
+      onRevise: (sttId: number, patch: { voice?: string; text?: string }) => latest.current.reviseSegment(sttId, patch),
       onState: (s: 'running' | 'paused' | 'stopped', msg?: string) => {
         setSourceState(s);
         // 가상 회의가 끝나면 남은 발언까지 도식에 반영한다.
@@ -785,10 +1024,16 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
     try {
       src =
         input.kind === 'mic'
-          ? new MicSource(cb)
+          ? input.engine === 'whisper'
+            ? new WhisperSource(cb)
+            : input.engine === 'local'
+              ? new SttSource(cb, { meetingId: String(startedAt), meeting, onMetrics: (m) => setSttMetrics(m) })
+              : new MicSource(cb)
           : input.kind === 'sim'
             ? new SimSource({ preset: input.preset, aiMode: settings.aiMode, model: input.model, turns: input.turns, meeting }, cb, (i, n) => setReplayProgress({ i, n }))
-            : new ReplaySource(parseScript(input.script), cb, input.speed, (i, n) => setReplayProgress({ i, n }));
+            : input.kind === 'replay'
+              ? new ReplaySource(parseScript(input.script), cb, input.speed, (i, n) => setReplayProgress({ i, n }))
+              : undefined!;
     } catch (e) {
       showToast(errText(e));
       return;
@@ -798,11 +1043,18 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
     return () => src.stop();
   }, []);
 
+  // 확정 발언 문맥 보정 타이머 (로컬 음성 처리 서버로 들을 때만)
+  useEffect(() => {
+    if (!(input.kind === 'mic' && input.engine === 'local')) return;
+    const t = window.setInterval(() => void latest.current.runRefine(), 15000);
+    return () => clearInterval(t);
+  }, []);
+
   // 자동 갱신 타이머 + 경과 시간
   useEffect(() => {
     const t = window.setInterval(() => {
       setNow(Date.now());
-      if (settings.autoUpdate && !authAlertRef.current && Date.now() - lastRunRef.current >= intervalRef.current * 1000) {
+      if (!guest && settings.autoUpdate && !authAlertRef.current && Date.now() - lastRunRef.current >= intervalRef.current * 1000) {
         lastRunRef.current = Date.now();
         void latest.current.runUpdate('auto');
       }
@@ -812,6 +1064,7 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
 
   // 첫 갱신: 안건을 바로 깔아 둔다
   useEffect(() => {
+    if (guest) return;
     const t = window.setTimeout(() => void latest.current.runUpdate('button', '회의 목표와 안건으로 시작 도식을 깔아줘'), 300);
     return () => clearTimeout(t);
   }, []);
@@ -853,7 +1106,7 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
           nextAutoIn={nextAutoIn}
           pausedLabel={authAlert && authAlert.kind !== 'switch' ? '다른 계정 로그인 대기' : undefined}
           onAccount={
-            settings.aiMode === 'claude'
+            settings.aiMode === 'claude' && !guest
               ? () => setAuthAlert((a) => (a ? { ...a, modalOpen: true } : { kind: 'switch', modalOpen: true }))
               : undefined
           }
@@ -871,6 +1124,7 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
               project={project}
               goal={meeting.goal}
               participants={meeting.participants}
+              participantProfiles={meeting.participantProfiles}
               elapsed={fmtElapsed(now - startedAt)}
               score={direction?.score ?? 0}
               statusLabel={DIRECTION_LABEL[status]}
@@ -1000,7 +1254,7 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
                               setEdgesBoth((prev) => [...prev, { id: `r-${c.source}-${c.target}`, source: c.source!, target: c.target!, data: { tree: false }, className: 'rel-edge', style: REL_EDGE_STYLE, markerEnd: { type: MarkerType.ArrowClosed, color: '#94a3b8' } }]);
                               recordEdit(`${c.source} 와 ${c.target} 를 관련 있다고 연결함`);
                             }}
-                            deleteKeyCode={view === 'graph' ? ['Delete', 'Backspace'] : null}
+                            deleteKeyCode={view === 'graph' && !guest ? ['Delete', 'Backspace'] : null}
                             multiSelectionKeyCode={['Shift', 'Control', 'Meta']}
                             minZoom={0.15}
                             maxZoom={2}
@@ -1068,7 +1322,7 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
                         highlightIds={evidence?.segIds}
                         focusSegId={evidence ? evidence.segIds[evidence.idx] : undefined}
                         focusTick={evidence?.tick}
-                        emptyText={sourceState === 'running' ? '듣고 있어요…' : '음성 입력이 멈춰 있습니다.'}
+                        emptyText={typing ? '아래 채팅창에 이야기를 적어 주세요. "도담아, …"로 부르면 바로 반영합니다.' : sourceState === 'running' ? '듣고 있어요…' : '음성 입력이 멈춰 있습니다.'}
                       />
                     </section>
                   </div>
@@ -1079,7 +1333,30 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
                   <VStack gap={2}>
                     <SuggestRow suggests={suggests} onMake={(topic) => void generateMockup(topic, undefined, false)} />
                     <HStack gap={2} vAlign="center" wrap="wrap">
-                      {sourceState === 'running' ? (
+                      <HStack gap={1} vAlign="center" wrap="wrap">
+                        <StatusDot variant={roomOnline ? 'success' : 'neutral'} label={roomOnline ? '회의방 연결됨' : '회의방 연결 안 됨'} />
+                        {people.map((p) => (
+                          <Token key={p} size="sm" label={p} color={p === myName || p === `${myName} (진행자)` ? 'blue' : 'default'} />
+                        ))}
+                      </HStack>
+                      <div className="m5-cmd">
+                        <TextInput
+                          label="채팅"
+                          isLabelHidden
+                          startIcon={<Icon icon={ChatBubbleLeftRightIcon} />}
+                          value={chatText}
+                          onChange={setChatText}
+                          onEnter={submitChat}
+                          placeholder={`${myName}(으)로 채팅 · "도담아, …"로 부르면 바로 반영`}
+                          width="100%"
+                        />
+                      </div>
+                      <Button label="보내기" onClick={submitChat} isDisabled={!roomRef.current} />
+                      {invite && <Button icon={<Icon icon={LinkIcon} />} label="초대 링크" tooltip={invite.shared ? '다른 컴퓨터에서도 열립니다' : '같은 컴퓨터에서만 열립니다 (DODAMI_SHARE=1 로 켜면 사내망 공유)'} onClick={copyInvite} />}
+                      {guest && !hostOnline && <Text type="supporting" color="secondary">진행자 화면이 닫혀 있어 도담이가 반영하지 않습니다</Text>}
+                    </HStack>
+                    <HStack gap={2} vAlign="center" wrap="wrap">
+                      {typing ? null : sourceState === 'running' ? (
                         <Button
                           icon={<Icon icon={PauseIcon} />}
                           label={input.kind === 'mic' ? '듣는 중' : input.kind === 'sim' ? 'AI 대화 중' : '재생 중'}
@@ -1102,9 +1379,31 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
                       {input.kind === 'mic' && sourceState === 'running' && (
                         <Text type="supporting" color="secondary">
                           녹음·전송 중
+                          {sttMetrics?.latencyMsMedian != null ? ` · 자막 지연 ${(sttMetrics.latencyMsMedian / 1000).toFixed(1)}초` : ''}
+                          {sttMetrics?.gpu ? ` · GPU ${sttMetrics.gpu.usedMiB}/${sttMetrics.gpu.totalMiB}MiB` : ''}
+                          {refineNote ? ` · ${refineNote}` : ''}
                         </Text>
                       )}
-                      {meeting.participants.length > 0 && input.kind === 'mic' && (
+                      {speakerSplit && voices.length === 0 && (
+                        <Text type="supporting" color="secondary">
+                          목소리를 구분하면 화자 번호가 여기 나옵니다
+                        </Text>
+                      )}
+                      {speakerSplit &&
+                        voices.map((v) => (
+                          <Selector
+                            key={v}
+                            label={v}
+                            size="sm"
+                            width={150}
+                            placeholder={`${v} = ?`}
+                            value={voiceMap[v] ?? null}
+                            onChange={(name) => assignVoice(v, name ?? '')}
+                            options={[{ value: '', label: `${v} (이름 없음)` }, ...meeting.participants.map((p) => ({ value: p, label: `${v} = ${p}` }))]}
+                            isLabelHidden
+                          />
+                        ))}
+                      {meeting.participants.length > 0 && input.kind === 'mic' && !speakerSplit && (
                         <HStack gap={1} vAlign="center">
                           {meeting.participants.map((p) => (
                             <ToggleButton key={p} size="sm" label={p} isPressed={speaker === p} onPressedChange={() => setSpeaker(speaker === p ? undefined : p)}>
