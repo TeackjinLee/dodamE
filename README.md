@@ -166,6 +166,3 @@ Astryx 규칙(`npx @astryxdesign/cli docs principles`, `docs layout`)을 따릅�
 - 목업은 오른쪽 45% 시트: 버전 탭, 데스크톱/휴대폰 전환, 전체 화면(Esc 로 닫기), 고칠 점 입력.
 - 저장된 회의로 부품만 보려면 `http://localhost:5173/preview4.html` (서버·AI 호출 없음).
 - 디자인 시안 원본: `designs/index.html` (Codex 생성 5종).
-#   d o d a m E 
- 
- 
