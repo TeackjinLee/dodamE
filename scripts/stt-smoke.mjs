@@ -59,6 +59,13 @@ function toPcm(audioPath) {
   return result.stdout;
 }
 
+function median(values) {
+  if (!values.length) return undefined;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return Math.round(sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2);
+}
+
 async function run(pcm, url) {
   const socket = new WebSocket(url);
   socket.binaryType = 'arraybuffer';
@@ -71,6 +78,7 @@ async function run(pcm, url) {
   let metrics;
   let startedAt;
   let firstFinalMs;
+  const lags = [];
 
   socket.addEventListener('open', () => { opened = true; });
   socket.addEventListener('error', () => { failure ??= '서버에 연결하지 못했습니다. stt/server.py 가 켜져 있는지 확인하세요.'; });
@@ -84,7 +92,13 @@ async function run(pcm, url) {
     try { m = JSON.parse(data); } catch { return; }
     if (m.type === 'ready') console.log(`서버 준비: ${m.model} · ${m.device} · ${m.computeType} · 화자 구분 ${m.diarizationLabel ?? m.diarization}`);
     else if (m.type === 'partial') { partials++; if (partials <= 3) console.log(`  (임시) ${m.text}`); }
-    else if (m.type === 'final') { finals.set(m.id, m); firstFinalMs ??= performance.now() - startedAt; }
+    else if (m.type === 'final') {
+      finals.set(m.id, m);
+      firstFinalMs ??= performance.now() - startedAt;
+      // 실제 말하는 속도로 보내므로, 보낸 시간에서 그 구간의 끝 지점을 뚐면 자막 지연이 나온다.
+      const lag = (performance.now() - startedAt) - m.endMs;
+      if (Number.isFinite(lag) && lag > 0) lags.push(lag);
+    }
     else if (m.type === 'revision') { revisions.push(m); const f = finals.get(m.id); if (f && m.speakerId !== undefined) f.speakerId = m.speakerId; if (f && m.text) f.text = m.text; }
     else if (m.type === 'metrics') metrics = m;
     else if (m.type === 'error') console.log('  서버 경고:', m.message);
@@ -106,13 +120,17 @@ async function run(pcm, url) {
       if (socket.readyState !== WebSocket.OPEN) throw new Error('음성을 보내는 중 연결이 끊겼습니다.');
       socket.send(audio.subarray(offset, offset + frameBytes));
       await sleep(250);
+      // 1분마다 지금까지의 지연을 적어 둔다. 29분 같은 긴 녹음을 도중에 멈춰도 값이 남는다.
+      if (offset > 0 && (offset / frameBytes) % 240 === 0) {
+        console.log(`  · ${Math.round(offset / frameBytes / 4)}초 지점: 확정 ${finals.size}건 · 지연 중간값 ${median(lags) ?? '-'}ms · 최고 ${lags.length ? Math.round(Math.max(...lags)) : '-'}ms`);
+      }
     }
     socket.send(new ArrayBuffer(0));
     const flush = performance.now() + 40000;
     while (!done && !failure && performance.now() < flush) await sleep(100);
     if (failure) throw new Error(failure);
     if (!done) throw new Error('서버가 끝 신호에 응답하지 않았습니다.');
-    return { finals: [...finals.values()].sort((a, b) => a.startMs - b.startMs), revisions, partials, metrics, firstFinalMs };
+    return { finals: [...finals.values()].sort((a, b) => a.startMs - b.startMs), revisions, partials, metrics, firstFinalMs, lags };
   } finally {
     socket.close();
   }
@@ -134,11 +152,12 @@ try {
   const pcm = toPcm(file);
   const url = values.bridge ? `ws://127.0.0.1:${process.env.DODAMI_SERVER_PORT ?? 8787}/api/stt/stream` : values.url;
   console.log(`음성 ${(pcm.length / 32000).toFixed(1)}초 → ${url}`);
-  const { finals, revisions, partials, metrics, firstFinalMs } = await run(pcm, url);
+  const { finals, revisions, partials, metrics, firstFinalMs, lags } = await run(pcm, url);
   if (!finals.length) throw new Error('확정 자막을 받지 못했습니다.');
   for (const f of finals) console.log(`[화자 ${f.speakerId ?? '?'}] (${(f.startMs / 1000).toFixed(1)}~${(f.endMs / 1000).toFixed(1)}초) ${f.text}`);
   console.log(`임시 자막 ${partials}건 · 확정 ${finals.length}건 · 수정(화자 재배정) ${revisions.length}건`);
   if (firstFinalMs !== undefined) console.log(`첫 확정 자막: 음성 전송 시작 후 ${(firstFinalMs / 1000).toFixed(1)}초`);
+  if (lags.length) console.log(`자막 지연(클라이언트가 진 것, ${lags.length}건): 중간값 ${median(lags)}ms · 최고 ${Math.round(Math.max(...lags))}ms`);
   if (metrics) {
     console.log(`확정 자막 지연(중간값): ${metrics.latencyMsMedian ?? '-'}ms · 추론 시간(중간값): ${metrics.decodeMsMedian ?? '-'}ms`);
     if (metrics.gpu) console.log(`GPU 메모리: ${metrics.gpu.usedMiB} / ${metrics.gpu.totalMiB} MiB 사용 중 (이 PC 전체 기준)`);
