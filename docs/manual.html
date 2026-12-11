@@ -656,7 +656,7 @@
     <div class="brand">
       <img src="../public/dodami/listening.gif" data-public-asset="dodami/listening.gif" data-static-asset="dodami/listening.png" alt="도담이" />
       <span>도담이 설명서</span>
-      <span class="brand-badge">최신 상태 · 2026-12-10</span>
+      <span class="brand-badge">최신 상태 · 2026-12-11</span>
     </div>
 
     <nav class="nav-tabs" aria-label="문서 전환">
@@ -695,7 +695,7 @@
       <div class="toc-meta">
         <strong>현재 문서 기준</strong>
         <div class="row"><span>앱 버전</span><code>0.1.0</code></div>
-        <div class="row"><span>최종 갱신</span><code>2026-12-10</code></div>
+        <div class="row"><span>최종 갱신</span><code>2026-12-11</code></div>
         <div class="row"><span>기준 브랜치</span><code>feature/whisper-diarization</code></div>
         <div class="row"><span>변경 이력</span><a href="history.html">history.html →</a></div>
       </div>
@@ -1319,8 +1319,12 @@ npm run test:stt-bench -- --audio 회의.m4a --ref-text 정답.txt --ref-rttm �
 
         <p style="font-size: 13.5px; color: var(--text-secondary);">
           <strong>실측 성능 참고 (RTX 4060 Laptop 8GB, WSL Ubuntu, CUDA 12.9):</strong>
-          <code>large-v3-turbo</code> + <code>Sortformer</code> (<code>cuda / int8_float16</code>) 기준 확정 자막 지연 중간값 <strong>1.0~1.4초</strong>,
-          구간 추론 시간 <strong>306~322ms</strong>, 모델 GPU 점유 약 <strong>2.2GB</strong>(8GB 중 ~5GB 여유).
+          <code>large-v3-turbo</code> + <code>Sortformer</code> (<code>cuda / int8_float16</code>) 기준.
+          GPU 기준선(모델 없음) <strong>270MiB</strong>, 모델 로딩 직후 <strong>3,016MiB</strong>, 자막을 흘리는 동안 <strong>2,796~2,828MiB</strong>
+          (8GB 중 5GB 이상 여유). 로딩 중이 최고점인 것은 정상이며, torch 가 로딩에 예약한 풀(932MiB)이 끝나고 602MiB 로 줄기 때문입니다.
+          성문 모델(TitaNet-large)을 올려도 장치 사용량은 변하지 않습니다 — 이미 예약된 풀 안에 들어갑니다.
+          확정 자막 지연 중간값 <strong>0.9~1.3초</strong>, 구간 추론 시간 <strong>306~322ms</strong>는 합성 음성(19초)으로 잰 값입니다.
+          ※ 실제 29분 회의 녹음으로 자막 지연을 다시 재는 일, 성문 추론을 포함한 최고 VRAM, 실제 녹음 기반 CER·DER 비교는 아직 측정 전입니다.
           ※ <code>qwen3-asr</code>과 <code>Nemotron-3-Diarization</code>은 현재 환경 라이브러리 제약으로 비교 후보 상태입니다.
         </p>
       </section>
