@@ -21,6 +21,7 @@ import {
   KIND_LABEL,
   type DirectionStatus,
   type CheckResult,
+  type CliProvider,
   type CompactNode,
   type ConclusionAnswer,
   type ConclusionResponse,
@@ -47,10 +48,10 @@ import { ApiError, postJson, streamNdjson } from '../lib/api';
 import { findEvidenceSegments, pickBatchSources } from '../lib/evidence';
 import { placeNode, relayout } from '../lib/layout';
 import { buildResultSheetFromMeeting } from '../lib/resultState';
-import type { Settings } from '../lib/settings';
+import { activeModels, type Settings } from '../lib/settings';
 import { MicSource, ReplaySource, SimSource, parseScript, type SpeechMeta, type SpeechSource } from '../lib/speech';
 import { WhisperSource } from '../lib/whisper';
-import { SttSource } from '../lib/sttLive';
+import { AudioFileSttSource, SttSource } from '../lib/sttLive';
 import { detectWake, type WakeCall } from '../lib/wake';
 import { listenRoom, openRoom, pushLive, sendChat } from '../lib/room';
 import { nodeTypes, type MeetingFlowNode } from './MeetingNode';
@@ -141,9 +142,11 @@ function fmtElapsed(ms: number) {
   return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
-function errText(e: unknown) {
-  if (e instanceof ApiError && e.kind === 'rate_limit') return `Claude 사용 한도에 걸렸습니다: ${e.message}`;
-  if (e instanceof ApiError && e.kind === 'auth') return `Claude 로그인이 필요합니다. 터미널에서 claude 를 실행해 로그인해 주세요. (${e.message})`;
+function errText(e: unknown, provider: CliProvider = 'claude') {
+  const brand =
+    provider === 'agy' ? 'Gemini (agy)' : provider === 'gemini' ? 'Gemini' : provider === 'ollama' ? '로컬 LLM(Ollama)' : 'Claude';
+  if (e instanceof ApiError && e.kind === 'rate_limit') return `${brand} 사용 한도에 걸렸습니다: ${e.message}`;
+  if (e instanceof ApiError && e.kind === 'auth') return `${brand} 로그인이 필요합니다. 상단 [계정]에서 로그인해 주세요. (${e.message})`;
   return e instanceof Error ? e.message : String(e);
 }
 
@@ -198,8 +201,8 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
   speakerRef.current = speaker;
   // Whisper 화자 분리: '화자 1' → 참석자 이름. 회의 중에 연결하면 지난 발언 이름도 바뀐다.
   const whisper = input.kind === 'mic' && input.engine === 'whisper';
-  // 목소리로 화자를 나누는 엔진(WhisperLiveKit·로컬 음성 처리 서버) 모두 화자 번호 ↔ 이름 연결이 필요하다.
-  const speakerSplit = input.kind === 'mic' && (input.engine === 'whisper' || input.engine === 'local');
+  // 목소리로 화자를 나누는 엔진(WhisperLiveKit·로컬 음성 처리 서버·음성 파일 스트리밍) 모두 화자 번호 ↔ 이름 연결이 필요하다.
+  const speakerSplit = (input.kind === 'mic' && (input.engine === 'whisper' || input.engine === 'local')) || input.kind === 'audio';
   const [sttMetrics, setSttMetrics] = useState<{ latencyMsMedian: number | null; gpu?: { usedMiB: number; totalMiB: number } | null }>();
   const [voiceMap, setVoiceMap] = useState<Record<string, string>>({});
   const voiceMapRef = useRef(voiceMap);
@@ -488,6 +491,16 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
     }
   };
 
+  const cliProvider: CliProvider =
+    settings.aiMode === 'agy'
+      ? 'agy'
+      : settings.aiMode === 'gemini'
+        ? 'gemini'
+        : settings.aiMode === 'ollama'
+          ? 'ollama'
+          : 'claude';
+  const fmtErr = (e: unknown) => errText(e, cliProvider);
+
   // ───────── AI 갱신 ─────────
   const handleAiError = (e: unknown) => {
     const kind = e instanceof ApiError ? e.kind : 'other';
@@ -495,19 +508,19 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
       if (input.kind === 'sim') sourceRef.current?.pause();
       const rawMsg = e instanceof Error ? e.message : String(e);
       setAuthAlert((prev) => ({ kind, message: rawMsg, modalOpen: prev ? prev.modalOpen : true }));
-      setBanner(`${errText(e)} — 다른 계정으로 로그인한 뒤 이어서 진행해 주세요.`);
+      setBanner(`${fmtErr(e)} — 다른 계정으로 로그인한 뒤 이어서 진행해 주세요.`);
     } else {
-      setBanner(errText(e));
+      setBanner(fmtErr(e));
     }
   };
 
   const ensureServerMeeting = async () => {
-    const h = (await fetch('/api/health').then((r) => r.json())) as { meeting?: boolean };
-    if (h.meeting) return;
+    const h = (await fetch('/api/health').then((r) => r.json())) as { meeting?: boolean; aiMode?: string };
+    if (h.meeting && h.aiMode === settings.aiMode) return;
     await postJson('/api/meeting/start', {
       ...meeting,
       aiMode: settings.aiMode,
-      models: { live: settings.liveModel, heavy: settings.heavyModel },
+      models: activeModels(settings),
       mockupEngine: settings.mockupEngine,
       project: project ? { path: project.path, resumeBranch: project.branch, uiFiles: project.uiScreens } : undefined,
     });
@@ -596,7 +609,7 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
       setCheck({ loading: false, result });
       setDirection({ score: result.score, status: result.status, message: result.summary });
     } catch (e) {
-      setCheck({ loading: false, error: errText(e) });
+      setCheck({ loading: false, error: fmtErr(e) });
     }
   };
 
@@ -639,7 +652,7 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
         autoResolved: c?.autoResolved,
         modalOpen: false,
         data: c?.data,
-        error: errText(e),
+        error: fmtErr(e),
         lastAnswers: answers,
       }));
     }
@@ -729,7 +742,7 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
   const say = (text: string) => {
     const r = roomRef.current;
     if (!r) return showToast('회의방에 아직 연결되지 않았습니다.');
-    sendChat(r.id, myName, text).catch((e) => showToast(`채팅을 보내지 못했습니다: ${errText(e)}`));
+    sendChat(r.id, myName, text).catch((e) => showToast(`채팅을 보내지 못했습니다: ${fmtErr(e)}`));
   };
   const submitChat = () => {
     const t = chatText.trim();
@@ -811,7 +824,7 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
           setInvite({ urls: r.urls, shared: r.shared });
           stop = listen(r.roomId, { key: r.hostKey });
         })
-        .catch((e) => showToast(`회의방을 열지 못했습니다: ${errText(e)}`));
+        .catch((e) => showToast(`회의방을 열지 못했습니다: ${fmtErr(e)}`));
     return () => {
       cancelled = true;
       stop?.();
@@ -1000,7 +1013,7 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
       const r = await postJson<{ dir: string }>('/api/save', req);
       showToast(`💾 저장했습니다: ${r.dir}`);
     } catch (e) {
-      showToast(`저장 실패: ${errText(e)}`);
+      showToast(`저장 실패: ${fmtErr(e)}`);
     }
   };
 
@@ -1018,8 +1031,11 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
       onRevise: (sttId: number, patch: { voice?: string; text?: string }) => latest.current.reviseSegment(sttId, patch),
       onState: (s: 'running' | 'paused' | 'stopped', msg?: string) => {
         setSourceState(s);
-        // 가상 회의가 끝나면 남은 발언까지 도식에 반영한다.
-        if (s === 'stopped' && input.kind === 'sim') window.setTimeout(() => void latest.current.runUpdate('auto'), 500);
+        // 가상 회의나 음성 파일 스트리밍이 끝나면 남은 발언까지 보정·도식에 반영한다.
+        if (s === 'stopped' && (input.kind === 'sim' || input.kind === 'audio')) {
+          if (input.kind === 'audio') void latest.current.runRefine();
+          window.setTimeout(() => void latest.current.runUpdate('auto'), 600);
+        }
         if (msg) showToast(msg);
       },
       onError: (err: ApiError) => latest.current.handleAiError(err),
@@ -1033,13 +1049,25 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
             : input.engine === 'local'
               ? new SttSource(cb, { meetingId: String(startedAt), meeting, enrolled: input.enrolled, onMetrics: (m) => setSttMetrics(m) })
               : new MicSource(cb)
-          : input.kind === 'sim'
-            ? new SimSource({ preset: input.preset, aiMode: settings.aiMode, model: input.model, turns: input.turns, meeting }, cb, (i, n) => setReplayProgress({ i, n }))
-            : input.kind === 'replay'
-              ? new ReplaySource(parseScript(input.script), cb, input.speed, (i, n) => setReplayProgress({ i, n }))
-              : undefined!;
+          : input.kind === 'audio'
+            ? new AudioFileSttSource(cb, {
+                meetingId: String(startedAt),
+                meeting,
+                audioId: input.audioId,
+                durationSec: input.durationSec,
+                speed: input.speed,
+                audible: input.audible,
+                enrolled: input.enrolled,
+                onMetrics: (m) => setSttMetrics(m),
+                onProgress: (i, n) => setReplayProgress({ i, n }),
+              })
+            : input.kind === 'sim'
+              ? new SimSource({ preset: input.preset, aiMode: settings.aiMode, model: input.model, turns: input.turns, meeting }, cb, (i, n) => setReplayProgress({ i, n }))
+              : input.kind === 'replay'
+                ? new ReplaySource(parseScript(input.script), cb, input.speed, (i, n) => setReplayProgress({ i, n }))
+                : undefined!;
     } catch (e) {
-      showToast(errText(e));
+      showToast(fmtErr(e));
       return;
     }
     sourceRef.current = src;
@@ -1047,9 +1075,9 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
     return () => src.stop();
   }, []);
 
-  // 확정 발언 문맥 보정 타이머 (로컬 음성 처리 서버로 들을 때만)
+  // 확정 발언 문맥 보정 타이머 (로컬 음성 처리 서버로 들을 때: 마이크 또는 음성 파일)
   useEffect(() => {
-    if (!(input.kind === 'mic' && input.engine === 'local')) return;
+    if (!((input.kind === 'mic' && input.engine === 'local') || input.kind === 'audio')) return;
     const t = window.setInterval(() => void latest.current.runRefine(), 15000);
     return () => clearInterval(t);
   }, []);
@@ -1109,8 +1137,23 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
           autoUpdate={settings.autoUpdate}
           nextAutoIn={nextAutoIn}
           pausedLabel={authAlert && authAlert.kind !== 'switch' ? '다른 계정 로그인 대기' : undefined}
+          aiLabel={
+            settings.aiMode === 'agy'
+              ? 'Gemini (agy)'
+              : settings.aiMode === 'gemini'
+                ? 'Gemini'
+                : settings.aiMode === 'ollama'
+                  ? '로컬 LLM'
+                  : settings.aiMode === 'claude'
+                    ? 'Claude'
+                    : '모의 AI'
+          }
           onAccount={
-            settings.aiMode === 'claude' && !guest
+            (settings.aiMode === 'claude' ||
+              settings.aiMode === 'agy' ||
+              settings.aiMode === 'gemini' ||
+              settings.aiMode === 'ollama') &&
+            !guest
               ? () => setAuthAlert((a) => (a ? { ...a, modalOpen: true } : { kind: 'switch', modalOpen: true }))
               : undefined
           }
@@ -1363,26 +1406,28 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
                       {typing ? null : sourceState === 'running' ? (
                         <Button
                           icon={<Icon icon={PauseIcon} />}
-                          label={input.kind === 'mic' ? '듣는 중' : input.kind === 'sim' ? 'AI 대화 중' : '재생 중'}
+                          label={input.kind === 'mic' ? '듣는 중' : input.kind === 'audio' ? '음성 스트리밍 중' : input.kind === 'sim' ? 'AI 대화 중' : '재생 중'}
                           tooltip="일시 정지"
                           onClick={() => sourceRef.current?.pause()}
                         />
                       ) : (
                         <Button
                           icon={<Icon icon={PlayIcon} />}
-                          label={input.kind === 'mic' ? '듣기 시작' : input.kind === 'sim' ? 'AI 대화 재개' : '재생'}
+                          label={input.kind === 'mic' ? '듣기 시작' : input.kind === 'audio' ? '음성 재개' : input.kind === 'sim' ? 'AI 대화 재개' : '재생'}
                           onClick={() => sourceRef.current?.start()}
                         />
                       )}
                       {sourceState === 'running' && <StatusDot variant="error" label="입력 중" isPulsing />}
                       {input.kind !== 'mic' && replayProgress && (
                         <Text type="supporting" color="secondary" hasTabularNumbers>
-                          {replayProgress.i}/{replayProgress.n}
+                          {input.kind === 'audio'
+                            ? `${fmtElapsed(replayProgress.i * 1000)} / ${fmtElapsed(replayProgress.n * 1000)}`
+                            : `${replayProgress.i}/${replayProgress.n}`}
                         </Text>
                       )}
-                      {input.kind === 'mic' && sourceState === 'running' && (
+                      {(input.kind === 'mic' || input.kind === 'audio') && sourceState === 'running' && (
                         <Text type="supporting" color="secondary">
-                          녹음·전송 중
+                          {input.kind === 'audio' ? `${input.name} (${input.speed}배속)` : '녹음·전송 중'}
                           {sttMetrics?.latencyMsMedian != null ? ` · 자막 지연 ${(sttMetrics.latencyMsMedian / 1000).toFixed(1)}초` : ''}
                           {sttMetrics?.gpu ? ` · GPU ${sttMetrics.gpu.usedMiB}/${sttMetrics.gpu.totalMiB}MiB` : ''}
                           {refineNote ? ` · ${refineNote}` : ''}
@@ -1461,6 +1506,7 @@ function MeetingInner({ meeting, input, settings, onSettings, onExit, project, r
       {/* ───── 모달 ───── */}
       {authAlert?.modalOpen && (
         <RateLimitModal
+          provider={cliProvider}
           kind={authAlert.kind}
           message={authAlert.message}
           onResumed={(email) => void resumeAfterAccountSwitch(email)}

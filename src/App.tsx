@@ -5,7 +5,7 @@ import { joinIdFromUrl } from './lib/room';
 import { Meeting } from './components/Meeting';
 import { StartScreen, type InputSource } from './components/StartScreen';
 import { postJson } from './lib/api';
-import { loadSettings, saveSettings, type Settings } from './lib/settings';
+import { activeModels, loadSettings, saveSettings, type Settings } from './lib/settings';
 
 export function App() {
   const [settings, setSettings] = useState<Settings>(loadSettings);
@@ -21,7 +21,7 @@ export function App() {
     const req: StartRequest = {
       ...meeting,
       aiMode: settings.aiMode,
-      models: { live: settings.liveModel, heavy: settings.heavyModel },
+      models: activeModels(settings),
       mockupEngine: settings.mockupEngine,
       project: project ? { path: project.path, resumeBranch: project.resume?.branch, uiFiles: project.uiFiles } : undefined,
     };

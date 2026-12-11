@@ -1,16 +1,16 @@
-import type { MockupRequest } from '../../shared/types';
-import { AiError, ClaudeSession } from '../claudeSession';
+import type { CliProvider, MockupRequest } from '../../shared/types';
+import { AiError, createCliSession, type CliSession } from '../cliSession';
 import { MOCKUP_SYSTEM_PROMPT, mockupMessage, mockupProjectPrefix } from '../prompts';
 import type { MockupGenerator } from './index';
 
 export class ClaudeMockupGenerator implements MockupGenerator {
   readonly name = 'claude';
-  private session: ClaudeSession;
+  private session: CliSession;
 
   private sentProject = false;
 
-  constructor(model: string, private projectBrief?: string) {
-    this.session = new ClaudeSession({ label: 'mockup', model, systemPrompt: MOCKUP_SYSTEM_PROMPT, turnTimeoutMs: 300_000 });
+  constructor(model: string, private projectBrief?: string, provider: CliProvider = 'claude') {
+    this.session = createCliSession(provider, { label: 'mockup', model, systemPrompt: MOCKUP_SYSTEM_PROMPT, turnTimeoutMs: 300_000 });
   }
 
   async generate(req: MockupRequest, onProgress: (chars: number) => void) {

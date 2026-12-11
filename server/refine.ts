@@ -7,8 +7,8 @@
 //   - 화자(speakerId) 모델 출력에서 화자를 아예 읽지 않는다. 화자는 음성 처리 서버가 정한 값만 쓴다.
 // 검사에 걸리면 그 발언은 원문을 그대로 쓴다(reason 에 왜 막혔는지 남는다).
 
-import type { MeetingInfo, RefineRequest, RefineResult, RefinedSegment } from '../shared/types';
-import { ClaudeSession, extractJsonObject } from './claudeSession';
+import type { CliProvider, MeetingInfo, RefineRequest, RefineResult, RefinedSegment } from '../shared/types';
+import { createCliSession, extractJsonObject, type CliSession } from './cliSession';
 import { refineMessage, refineSystemPrompt } from './prompts';
 
 /**
@@ -76,15 +76,15 @@ export function refineMock(req: RefineRequest): RefineResult {
   };
 }
 
-let session: ClaudeSession | undefined;
+let session: CliSession | undefined;
 let sessionKey = '';
 
-function ensureSession(meeting: MeetingInfo, model: string, brief?: string) {
-  const key = `${model}|${meeting.goal}|${meeting.participants.join(',')}|${brief ?? ''}`;
+function ensureSession(provider: CliProvider, meeting: MeetingInfo, model: string, brief?: string) {
+  const key = `${provider}|${model}|${meeting.goal}|${meeting.participants.join(',')}|${brief ?? ''}`;
   if (session && sessionKey === key) return session;
   session?.close();
   sessionKey = key;
-  session = new ClaudeSession({ label: 'refine', model, systemPrompt: refineSystemPrompt(meeting, brief), turnTimeoutMs: 90_000 });
+  session = createCliSession(provider, { label: 'refine', model, systemPrompt: refineSystemPrompt(meeting, brief), turnTimeoutMs: 90_000 });
   return session;
 }
 
@@ -94,10 +94,10 @@ export function disposeRefine() {
   sessionKey = '';
 }
 
-/** 확정 발언 묶음을 Claude 로 보정한다. 숫자·부정·이름·화자는 코드가 막는다. */
-export async function refineSegments(req: RefineRequest, model: string, brief?: string): Promise<RefineResult> {
+/** 확정 발언 묶음을 AI CLI(Claude/Gemini)로 보정한다. 숫자·부정·이름·화자는 코드가 막는다. */
+export async function refineSegments(req: RefineRequest, model: string, brief?: string, provider: CliProvider = 'claude'): Promise<RefineResult> {
   if (!req.segments.length) return { segments: [] };
-  const answer = await ensureSession(req.meeting, model, brief).ask(refineMessage(req));
+  const answer = await ensureSession(provider, req.meeting, model, brief).ask(refineMessage(req));
   const parsed = extractJsonObject(answer);
   const byId = new Map<number, string>();
   for (const item of Array.isArray(parsed.corrections) ? parsed.corrections : []) {

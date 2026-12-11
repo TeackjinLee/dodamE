@@ -188,3 +188,247 @@ export class SttSource implements SpeechSource {
     this.emitted.clear();
   }
 }
+
+export interface AudioFileSttOptions extends SttSourceOptions {
+  audioId: string;
+  durationSec: number;
+  /** 스트리밍 배속 (1 = 실제 말하는 속도, 2/4/8 = 빠른 재현) */
+  speed?: number;
+  /** 브라우저 스피커로 음성 함께 재생 (2배속 이하에서 동작) */
+  audible?: boolean;
+  /** 진행 시각 보고 (보낸 초, 전체 초) */
+  onProgress?: (sentSec: number, totalSec: number) => void;
+}
+
+/**
+ * 업로드한 음성 파일(16kHz 모노 PCM)을 실제 사람이 말하는 것처럼 250ms 프레임 단위로
+ * 로컬 음성 처리 서버(/api/stt/stream)에 스트리밍해 임시 자막·확정 자막·자동 화자 구분을 재현한다.
+ */
+export class AudioFileSttSource implements SpeechSource {
+  private ws?: WebSocket;
+  private pcm?: Uint8Array;
+  private offset = 0;
+  private timer?: number;
+  private audioEl?: HTMLAudioElement;
+  private running = false;
+  private finished = false;
+  private stopping = false;
+  private opened = false;
+  private emitted = new Set<number>();
+
+  constructor(
+    private cb: SpeechCallbacks,
+    private opts: AudioFileSttOptions,
+  ) {}
+
+  private get speed() {
+    return Math.max(0.5, Math.min(8, this.opts.speed ?? 1));
+  }
+
+  async start() {
+    if (this.finished) {
+      this.cb.onState('stopped', '음성 파일 재생이 이미 끝났습니다.');
+      return;
+    }
+    // 일시 정지 상태에서 재개: 기존 WebSocket 연결을 유지해 화자 번호가 이어지게 한다.
+    if (this.opened && this.ws?.readyState === WebSocket.OPEN && this.pcm) {
+      this.running = true;
+      this.syncAudioPlay();
+      this.cb.onState('running');
+      this.pump();
+      return;
+    }
+
+    this.stopping = false;
+    try {
+      const r = await fetch(`/api/stt/audio/${encodeURIComponent(this.opts.audioId)}/pcm`);
+      if (!r.ok) {
+        const msg = await r.text().catch(() => '');
+        throw new Error(msg || `음성 데이터를 불러오지 못했습니다 (${r.status})`);
+      }
+      const raw = new Uint8Array(await r.arrayBuffer());
+      // 마지막 문장 VAD 끝 판정을 위해 끝에 무음 1.5초를 붙인다.
+      const pad = new Uint8Array(raw.length + 8000 * 6);
+      pad.set(raw, 0);
+      this.pcm = pad;
+    } catch (e: any) {
+      this.cb.onState('stopped', `음성 파일 로드 실패: ${e?.message ?? e}`);
+      return;
+    }
+
+    if (this.opts.audible && this.speed <= 2) {
+      const el = new Audio(`/api/stt/audio/${encodeURIComponent(this.opts.audioId)}/wav`);
+      el.playbackRate = this.speed;
+      this.audioEl = el;
+    }
+
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    const ws = new WebSocket(`${proto}://${location.host}/api/stt/stream`);
+    ws.binaryType = 'arraybuffer';
+    this.ws = ws;
+
+    ws.onopen = () => {
+      this.opened = true;
+      ws.send(
+        JSON.stringify({
+          type: 'config',
+          meetingId: this.opts.meetingId,
+          startedAt: Number(this.opts.meetingId) || undefined,
+          language: this.opts.language ?? 'ko',
+          terms: this.opts.terms ?? [],
+          goal: this.opts.meeting?.goal,
+          agenda: this.opts.meeting?.agenda,
+          participants: this.opts.meeting?.participants,
+          enrolled: this.opts.enrolled ?? [],
+        }),
+      );
+      this.running = true;
+      this.syncAudioPlay();
+      this.cb.onState('running');
+      this.pump();
+    };
+
+    ws.onmessage = (e) => {
+      if (typeof e.data !== 'string') return;
+      let m: SttEvent;
+      try {
+        m = JSON.parse(e.data);
+      } catch {
+        return;
+      }
+      this.onEvent(m);
+    };
+
+    ws.onerror = () => {
+      if (!this.opened) {
+        this.cb.onState('stopped', '로컬 음성 처리 서버에 연결하지 못했습니다. 시작 화면에서 서버가 "준비됨"인지 확인하세요.');
+      }
+    };
+
+    ws.onclose = () => {
+      const wasOpen = this.opened;
+      this.cb.onInterim('');
+      this.cleanup(false);
+      if (!this.stopping && !this.finished && wasOpen) {
+        this.cb.onState('stopped', '로컬 음성 처리 연결이 끊겼습니다.');
+      }
+    };
+  }
+
+  private syncAudioPlay() {
+    if (!this.audioEl) return;
+    try {
+      this.audioEl.currentTime = Math.min(this.opts.durationSec, this.offset / 32000);
+      this.audioEl.playbackRate = this.speed;
+      void this.audioEl.play().catch(() => {});
+    } catch {}
+  }
+
+  private pump() {
+    if (!this.running || !this.pcm || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    // 빠른 배속 시 로컬 STT 서버가 밀리지 않도록 WebSocket 버퍼 백프레셔를 둔다.
+    if (this.ws.bufferedAmount > 256_000) {
+      this.timer = window.setTimeout(() => this.pump(), 80);
+      return;
+    }
+    const frameBytes = 8000; // 250ms @ 16kHz s16le mono
+    const totalRawBytes = Math.max(frameBytes, this.pcm.length - frameBytes * 6);
+    if (this.offset >= this.pcm.length) {
+      this.running = false;
+      this.finished = true;
+      this.audioEl?.pause();
+      this.opts.onProgress?.(Math.round(this.opts.durationSec), Math.round(this.opts.durationSec));
+      try {
+        this.ws.send(new ArrayBuffer(0)); // 끝 신호: 남은 구간 확정 및 화자 최종 재배정
+      } catch {}
+      return;
+    }
+    const end = Math.min(this.pcm.length, this.offset + frameBytes);
+    const chunk = this.pcm.slice(this.offset, end);
+    this.offset = end;
+    this.ws.send(chunk.buffer);
+    const sentSec = Math.min(this.opts.durationSec, this.offset / 32000);
+    const totalSec = Math.max(1, this.opts.durationSec || totalRawBytes / 32000);
+    this.opts.onProgress?.(Math.floor(sentSec), Math.ceil(totalSec));
+
+    const delayMs = Math.max(25, Math.round(250 / this.speed));
+    this.timer = window.setTimeout(() => this.pump(), delayMs);
+  }
+
+  private onEvent(m: SttEvent) {
+    switch (m.type) {
+      case 'partial':
+        this.cb.onInterim(m.text);
+        break;
+      case 'final':
+        this.cb.onInterim('');
+        if (this.emitted.has(m.id)) break;
+        this.emitted.add(m.id);
+        this.cb.onFinal(m.text, m.speakerName ?? undefined, speakerLabel(m.speakerId), {
+          sttId: m.id,
+          startMs: m.startMs,
+          endMs: m.endMs,
+        });
+        break;
+      case 'revision':
+        this.cb.onRevise?.(m.id, {
+          voice: m.speakerId === undefined ? undefined : speakerLabel(m.speakerId),
+          text: m.text,
+          speaker: m.speakerName ?? undefined,
+        });
+        break;
+      case 'metrics':
+        this.opts.onMetrics?.(m);
+        break;
+      case 'error':
+        this.cb.onState('running', `음성 인식 오류: ${m.message}`);
+        break;
+      case 'ready_to_stop':
+        this.finished = true;
+        this.running = false;
+        this.cb.onInterim('');
+        this.cb.onState('stopped', '음성 파일 실시간 인식이 모두 끝났습니다.');
+        this.ws?.close();
+        break;
+      default:
+        break;
+    }
+  }
+
+  pause() {
+    this.running = false;
+    clearTimeout(this.timer);
+    this.audioEl?.pause();
+    this.cb.onInterim('');
+    this.cb.onState('paused');
+  }
+
+  stop() {
+    this.stopping = true;
+    this.running = false;
+    clearTimeout(this.timer);
+    this.audioEl?.pause();
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      try {
+        this.ws.send(new ArrayBuffer(0));
+      } catch {}
+      window.setTimeout(() => this.ws?.close(), 3000);
+    } else {
+      this.cleanup(true);
+    }
+    this.cb.onInterim('');
+  }
+
+  private cleanup(clearPcm: boolean) {
+    clearTimeout(this.timer);
+    this.audioEl?.pause();
+    this.audioEl = undefined;
+    this.ws = undefined;
+    this.opened = false;
+    this.running = false;
+    if (clearPcm) {
+      this.pcm = undefined;
+      this.emitted.clear();
+    }
+  }
+}

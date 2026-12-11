@@ -1,6 +1,7 @@
 import type {
   CheckRequest,
   CheckResult,
+  CliProvider,
   ConcludeRequest,
   ConclusionResponse,
   MeetingInfo,
@@ -8,7 +9,7 @@ import type {
   UpdateRequest,
 } from '../shared/types';
 import { OpLineParser, type MeetingAi } from './backend';
-import { ClaudeSession, extractJsonObject } from './claudeSession';
+import { createCliSession, extractJsonObject, type CliSession } from './cliSession';
 import {
   checkMessage,
   conclusionAnswerMessage,
@@ -19,15 +20,25 @@ import {
   liveUpdateMessage,
 } from './prompts';
 
-/** 실제 Claude CLI 를 쓰는 회의 AI. 진행 중 도식은 live 세션, 결론 정리는 별도 세션을 쓴다. */
+/** 실제 CLI(Claude 또는 Gemini)를 쓰는 회의 AI. 진행 중 도식은 live 세션, 결론 정리는 별도 세션을 쓴다. */
 export class ClaudeMeetingAi implements MeetingAi {
-  private live: ClaudeSession;
-  private conclusion?: ClaudeSession;
+  private live: CliSession;
+  private conclusion?: CliSession;
   private turns = 0;
   private lastConcludeSegId = -1;
 
-  constructor(private meeting: MeetingInfo, private models: { live: string; heavy: string }, private projectBrief?: string) {
-    this.live = new ClaudeSession({ label: 'live', model: models.live, systemPrompt: liveSystemPrompt(meeting, projectBrief), turnTimeoutMs: 120_000 });
+  constructor(
+    private meeting: MeetingInfo,
+    private models: { live: string; heavy: string },
+    private projectBrief?: string,
+    private provider: CliProvider = 'claude',
+  ) {
+    this.live = createCliSession(this.provider, {
+      label: 'live',
+      model: models.live,
+      systemPrompt: liveSystemPrompt(meeting, projectBrief),
+      turnTimeoutMs: 120_000,
+    });
   }
 
   async update(req: UpdateRequest, emit: (ev: UpdateEvent) => void) {
@@ -57,7 +68,7 @@ export class ClaudeMeetingAi implements MeetingAi {
     if (req.autoResolve) {
       const hasExisting = !!this.conclusion;
       if (!this.conclusion) {
-        this.conclusion = new ClaudeSession({
+        this.conclusion = createCliSession(this.provider, {
           label: 'conclusion',
           model: this.models.heavy,
           systemPrompt: conclusionSystemPrompt(this.meeting, this.projectBrief),
@@ -74,7 +85,7 @@ export class ClaudeMeetingAi implements MeetingAi {
     } else if (!req.answers || !this.conclusion) {
       // 새로 시작: 이전 결론 세션은 버리고 전체 회의를 넘긴다.
       this.conclusion?.close();
-      this.conclusion = new ClaudeSession({
+      this.conclusion = createCliSession(this.provider, {
         label: 'conclusion',
         model: this.models.heavy,
         systemPrompt: conclusionSystemPrompt(this.meeting, this.projectBrief),

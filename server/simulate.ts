@@ -2,7 +2,7 @@
 // 한 번 호출에 발언 하나씩 만들어 흘려보내고, 클라이언트는 그 발언을 마이크로 들은 것처럼 도담이에 넣는다.
 
 import type { AiMode, MeetingInfo, SimEvent, SimPersona, SimPresetInfo, SimStartResponse } from '../shared/types';
-import { ClaudeSession } from './claudeSession';
+import { createCliSession, type CliSession } from './cliSession';
 import { projectSection } from './prompts';
 
 interface SimAgentDef {
@@ -337,7 +337,7 @@ export class MeetingSimulation {
   private history: { id: string; role: string; name: string; text: string }[] = [];
   private lastSeen = new Map<string, number>();
   private speakers: Map<string, Speaker>;
-  private sessions: ClaudeSession[] = [];
+  private sessions: CliSession[] = [];
   private order: (i: number) => string;
 
   constructor(
@@ -349,12 +349,12 @@ export class MeetingSimulation {
   ) {
     this.preset = presetId === 'custom' && custom?.meeting ? buildCustomPreset(custom.meeting, custom.projectBrief) : getSimPreset(presetId);
     const personas = this.preset.personas;
-    if (mode === 'claude') {
+    if (mode === 'claude' || mode === 'agy' || mode === 'gemini' || mode === 'ollama') {
       const targetTurns = turns || this.preset.defaultTurns;
       this.total = Math.max(personas.length * 2, Math.min(40, targetTurns));
       this.speakers = new Map(
         personas.map((p) => {
-          const s = new ClaudeSession({
+          const s = createCliSession(mode, {
             label: `sim-${this.preset.id}-${p.id}`,
             model,
             systemPrompt: systemPrompt(this.preset, p, presetId === 'custom' ? custom?.projectBrief : undefined),

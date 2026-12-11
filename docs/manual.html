@@ -681,8 +681,8 @@
       <ul id="tocList">
         <li><a href="#overview"><span class="toc-num">01</span>개요 &amp; 전체 흐름</a></li>
         <li><a href="#quickstart"><span class="toc-num">02</span>설치 · 실행 · 스크립트</a></li>
-        <li><a href="#ai-engines"><span class="toc-num">03</span>AI 엔진 · 모델 · 계정</a></li>
-        <li><a href="#inputs"><span class="toc-num">04</span>입력 방식 4종 &amp; 회의방</a></li>
+        <li><a href="#ai-engines"><span class="toc-num">03</span>AI 엔진 · 모델 · 로컬 LLM</a></li>
+        <li><a href="#inputs"><span class="toc-num">04</span>입력 방식 5종 &amp; 회의방</a></li>
         <li><a href="#workspace"><span class="toc-num">05</span>회의 화면 &amp; 도식 3모드</a></li>
         <li><a href="#wake-check"><span class="toc-num">06</span>호출어 · 점검 · 결론 카드</a></li>
         <li><a href="#mockups"><span class="toc-num">07</span>UI 목업 시스템 (18종 양식)</a></li>
@@ -712,14 +712,14 @@
           </div>
           <h1>도담이 (Dodam-i) 사용 및 시스템 설명서</h1>
           <p>
-            회의를 실시간으로 듣고(채팅 · 마이크 · 녹취 재생 · AI 가상 회의) 핵심을 <strong>결과 보드 · 안건별 칸반 · 노드 그래프</strong>로
+            회의를 실시간으로 듣고(채팅 · 마이크 · 음성 파일 로컬 STT · 녹취 재생 · AI 가상 회의) 핵심을 <strong>결과 보드 · 안건별 칸반 · 노드 그래프</strong>로
             시각화하며, 목표 이탈 여부를 점검하고, <strong>Astryx 기반 UI 목업</strong>을 즉시 생성·수정하고,
             <strong>grill-me 방식 결정 카드</strong>로 결론과 할 일까지 마무리하는 회의 보조 웹 애플리케이션입니다.
           </p>
           <div class="hero-chips">
             <span class="pill green">React 19 + Astryx UI</span>
-            <span class="pill blue">Claude · Gemini(agy) · Gemini CLI</span>
-            <span class="pill teal">로컬 STT + 화자 분리 + 성문 등록</span>
+            <span class="pill blue">Claude · Gemini(agy) · Gemini CLI · 로컬 LLM(Ollama)</span>
+            <span class="pill teal">로컬 STT + 음성 파일 스트리밍 + 성문 등록</span>
             <span class="pill indigo">다인 채팅 회의방 (SSE)</span>
             <span class="pill amber">참고 프로젝트 &amp; UI/UX 사전 분석</span>
           </div>
@@ -755,15 +755,17 @@
 
             <!-- Col 1: Inputs -->
             <rect x="14" y="16" width="188" height="228" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />
-            <text x="108" y="40" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">입력 소스 (4종)</text>
-            <rect x="28" y="54" width="160" height="36" rx="8" fill="#eef2ff" stroke="#c7d2fe" />
-            <text x="108" y="76" text-anchor="middle" font-size="12" font-weight="600" fill="#3730a3">💬 채팅 · 다인 회의방</text>
-            <rect x="28" y="98" width="160" height="36" rx="8" fill="#f0fdfa" stroke="#99f6e4" />
-            <text x="108" y="120" text-anchor="middle" font-size="12" font-weight="600" fill="#0f766e">🎙️ 마이크 (3종 엔진)</text>
-            <rect x="28" y="142" width="160" height="36" rx="8" fill="#f8fafc" stroke="#cbd5e1" />
-            <text x="108" y="164" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">▶️ 녹취 대본 재생</text>
-            <rect x="28" y="186" width="160" height="36" rx="8" fill="#fffbeb" stroke="#fde68a" />
-            <text x="108" y="208" text-anchor="middle" font-size="12" font-weight="600" fill="#92400e">🤖 AI 가상 회의 (3인)</text>
+            <text x="108" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">입력 소스 (5종)</text>
+            <rect x="28" y="48" width="160" height="31" rx="7" fill="#eef2ff" stroke="#c7d2fe" />
+            <text x="108" y="68" text-anchor="middle" font-size="11.5" font-weight="600" fill="#3730a3">💬 채팅 · 다인 회의방</text>
+            <rect x="28" y="85" width="160" height="31" rx="7" fill="#f0fdfa" stroke="#99f6e4" />
+            <text x="108" y="105" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0f766e">🎙️ 마이크 (3종 엔진)</text>
+            <rect x="28" y="122" width="160" height="31" rx="7" fill="#ecfdf5" stroke="#bbf7d0" />
+            <text x="108" y="142" text-anchor="middle" font-size="11.5" font-weight="600" fill="#15803d">🎵 음성 파일 (로컬 STT)</text>
+            <rect x="28" y="159" width="160" height="31" rx="7" fill="#f8fafc" stroke="#cbd5e1" />
+            <text x="108" y="179" text-anchor="middle" font-size="11.5" font-weight="600" fill="#334155">▶️ 녹취 대본 재생</text>
+            <rect x="28" y="196" width="160" height="31" rx="7" fill="#fffbeb" stroke="#fde68a" />
+            <text x="108" y="216" text-anchor="middle" font-size="11.5" font-weight="600" fill="#92400e">🤖 AI 가상 회의 (3인)</text>
 
             <!-- Col 2: Server -->
             <rect x="242" y="16" width="212" height="228" rx="14" fill="#ecfdf5" stroke="#86efac" stroke-width="1.5" />
@@ -779,14 +781,15 @@
             <text x="348" y="219" text-anchor="middle" font-size="11.5" font-weight="600" fill="#0f172a">STT WebSocket 브리지 · 저장</text>
 
             <!-- Col 3: Backends -->
-            <rect x="494" y="16" width="194" height="112" rx="14" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5" />
-            <text x="591" y="38" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">AI CLI 세션 (4모드)</text>
-            <text x="591" y="60" text-anchor="middle" font-size="11.5" fill="#1d4ed8">Claude CLI (stream-json)</text>
-            <text x="591" y="79" text-anchor="middle" font-size="11.5" fill="#1d4ed8">Antigravity agy (Gemini 4)</text>
-            <text x="591" y="98" text-anchor="middle" font-size="11.5" fill="#1d4ed8">Gemini CLI (API Key/OAuth)</text>
-            <text x="591" y="116" text-anchor="middle" font-size="11" fill="#475569">모의 AI (오프라인 테스트)</text>
+            <rect x="494" y="16" width="194" height="118" rx="14" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5" />
+            <text x="591" y="36" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1e3a8a">AI 엔진 세션 (5모드)</text>
+            <text x="591" y="55" text-anchor="middle" font-size="11.2" fill="#1d4ed8">Claude CLI (stream-json)</text>
+            <text x="591" y="71" text-anchor="middle" font-size="11.2" fill="#1d4ed8">Antigravity agy (Gemini 4)</text>
+            <text x="591" y="87" text-anchor="middle" font-size="11.2" fill="#1d4ed8">Gemini CLI (API Key/OAuth)</text>
+            <text x="591" y="103" text-anchor="middle" font-size="11.2" font-weight="600" fill="#0f766e">로컬 LLM · Ollama (/api/chat)</text>
+            <text x="591" y="119" text-anchor="middle" font-size="10.8" fill="#475569">모의 AI (오프라인 테스트)</text>
 
-            <rect x="494" y="140" width="194" height="104" rx="14" fill="#f0fdfa" stroke="#5eead4" stroke-width="1.5" />
+            <rect x="494" y="142" width="194" height="102" rx="14" fill="#f0fdfa" stroke="#5eead4" stroke-width="1.5" />
             <text x="591" y="162" text-anchor="middle" font-size="12.5" font-weight="700" fill="#115e59">로컬 STT (WSL GPU)</text>
             <text x="591" y="183" text-anchor="middle" font-size="11.5" fill="#0f766e">stt/server.py (:8766)</text>
             <text x="591" y="201" text-anchor="middle" font-size="11" fill="#334155">Silero VAD · faster-whisper</text>
@@ -896,18 +899,19 @@ npm run dev</code></pre>
       <!-- 03. AI 엔진 · 모델 · 계정 -->
       <section class="doc-sec" id="ai-engines">
         <div class="sec-head">
-          <h2><span class="sec-num">03</span>AI 엔진 · 모델 · 계정 연결</h2>
-          <span class="sec-tag">Multi-Provider CLI</span>
+          <h2><span class="sec-num">03</span>AI 엔진 · 모델 · 로컬 LLM 연결</h2>
+          <span class="sec-tag">Multi-Provider CLI &amp; Ollama</span>
         </div>
         <p>
-          시작 화면의 <strong>AI</strong> 섹션에서 4가지 모드 중 하나를 선택합니다. 실제 AI 모드는 공통 세션 추상화(<code>server/cliSession.ts</code>)를 통해
-          로컬 CLI를 <code>stream-json</code> 비대화형 스트리밍으로 실행하며, <strong>진행 중 도식 모델</strong>과 <strong>결론·목업 모델</strong>을 분리해 지정할 수 있습니다.
+          시작 화면의 <strong>AI</strong> 섹션에서 5가지 모드 중 하나를 선택합니다. 실제 AI 모드는 공통 세션 추상화(<code>server/cliSession.ts</code>)를 통해
+          로컬 CLI(<code>stream-json</code>) 또는 로컬 Ollama HTTP 스트리밍(<code>/api/chat</code>)으로 동작하며,
+          <strong>진행 중 도식 모델</strong>과 <strong>결론·목업 모델</strong>을 분리해 지정할 수 있습니다.
         </p>
 
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>AI 엔진 (<code>aiMode</code>)</th><th>인증 방식 (웹 UI 내장)</th><th>지원 모델 선택지</th><th>기본 모델 (진행 / 결론·목업)</th></tr>
+              <tr><th>AI 엔진 (<code>aiMode</code>)</th><th>인증 · 서버 관리 (웹 UI 내장)</th><th>지원 모델 선택지</th><th>기본 모델 (진행 / 결론·목업)</th></tr>
             </thead>
             <tbody>
               <tr>
@@ -929,6 +933,12 @@ npm run dev</code></pre>
                 <td><code>gemini-3.5-flash</code> / <code>auto</code></td>
               </tr>
               <tr>
+                <td><strong>로컬 LLM (Ollama)</strong><br><code>ollama</code></td>
+                <td>외부 계정·API 비용 불필요. 웹 UI(<code>OllamaBox</code>)에서 로컬 서버 상태 확인 및 자동 기동(<code>ollama serve</code>), 설치 채팅 모델 자동 감지(임베딩 모델 제외), 추천 모델 원클릭 다운로드 및 진행률 표시</td>
+                <td>설치된 Ollama 채팅 모델 자동 연동 (추천: 단독 <code>qwen3:8b</code>, 로컬 STT 동시 실행 시 <code>qwen3:4b</code> · <code>gemma3:latest</code>, 한국어 특화 <code>exaone3.5:7.8b</code>)</td>
+                <td><code>qwen3:8b</code> / <code>qwen3:8b</code></td>
+              </tr>
+              <tr>
                 <td><strong>모의 AI</strong><br><code>mock</code></td>
                 <td>인증 불필요 (API·구독 사용량 0)</td>
                 <td>규칙 기반 도식·템플릿 목업·미리 작성된 가상 회의 대본</td>
@@ -938,17 +948,24 @@ npm run dev</code></pre>
           </table>
         </div>
 
+        <div class="callout info">
+          <strong>로컬 LLM (Ollama) 8GB VRAM 최적화 동작 (<code>server/ollamaSession.ts</code>):</strong>
+          추론 지연을 없애기 위해 <code>think: false</code> 호출 및 실시간 <code>&lt;think&gt;</code> 블록 제거 스트림 파서가 내장되어 있으며,
+          단일 JSON 객체가 필요한 작업(방향 점검 · 결론 정리 · <code>Astryx 양식</code> 목업 · STT 문맥 보정)에는 <code>format: "json"</code>을 자동 적용합니다.
+          컨텍스트 창(<code>num_ctx: 8192</code>)과 최근 20턴 슬라이딩 히스토리로 VRAM 초과를 방지합니다.
+        </div>
+
         <div class="callout warn">
-          <strong>사용 한도(Rate Limit) 및 인증 오류 대응:</strong>
-          회의 중 사용 한도에 걸리면 자동 갱신 간격이 2배씩(최대 10분) 자동 완화되며, 상단 바의 <strong>계정</strong> 버튼 또는 자동 표시되는
-          <code>RateLimitModal</code>에서 즉시 다른 계정으로 전환·API 키 변경 후 세션을 초기화하고 회의를 끊김 없이 이어갈 수 있습니다.
+          <strong>사용 한도(Rate Limit) 및 인증·서버 관리:</strong>
+          회의 중 클라우드 CLI 사용 한도에 걸리면 잠시 일시정지 후 상단 바의 <strong>계정</strong>(로컬 LLM 모드에서는 <strong>로컬 LLM</strong>) 버튼 또는 자동 표시되는
+          <code>RateLimitModal</code>에서 즉시 다른 계정으로 전환·API 키 변경·Ollama 세션 새로고침 후 회의를 끊김 없이 이어갈 수 있습니다.
         </div>
       </section>
 
-      <!-- 04. 입력 방식 4종 & 회의방 -->
+      <!-- 04. 입력 방식 5종 & 회의방 -->
       <section class="doc-sec" id="inputs">
         <div class="sec-head">
-          <h2><span class="sec-num">04</span>입력 방식 4종 &amp; 다인 회의방</h2>
+          <h2><span class="sec-num">04</span>입력 방식 5종 &amp; 다인 회의방</h2>
           <span class="sec-tag">StartScreen &amp; Room</span>
         </div>
 
@@ -980,7 +997,17 @@ npm run dev</code></pre>
           </div>
 
           <div class="card white">
-            <div class="card-title">3. 녹취 재생 (테스트) <span class="pill gray">1~8배속</span></div>
+            <div class="card-title">3. 음성 파일 (로컬 STT 스트리밍) <span class="pill green">녹음 파일 재현</span></div>
+            <p>녹음된 회의 음성 파일(<code>.m4a · .wav · .mp3 · .ogg · .flac · .aac · .webm · .mp4 · .zip</code>)을 웹 화면에 직접 끌어 놓거나 업로드해 실시간 마이크처럼 로컬 STT 서버로 흘려보냅니다.</p>
+            <ul>
+              <li>서버 <code>ffmpeg</code>이 16kHz 모노 s16le PCM으로 즉시 디코딩(<code>POST /api/stt/decode</code>)</li>
+              <li><code>1배속 · 2배속 · 4배속 · 8배속</code> 스트리밍 속도 조절 및 2배속 이하 <strong>스피커 동시 청취</strong> 지원</li>
+              <li>실제 발화와 동일하게 임시 자막·확정 자막·Sortformer 자동 화자 구분·AI 문맥 보정 수행</li>
+            </ul>
+          </div>
+
+          <div class="card white">
+            <div class="card-title">4. 녹취 재생 (테스트) <span class="pill gray">1~8배속</span></div>
             <p><code>"이름: 발언 내용"</code> 형식의 대본을 한 줄씩 실시간 회의처럼 흘려보냅니다.</p>
             <ul>
               <li><code>1배속 · 2배속 · 4배속 · 8배속</code> 속도 선택</li>
@@ -989,8 +1016,8 @@ npm run dev</code></pre>
           </div>
 
           <div class="card white">
-            <div class="card-title">4. AI 가상 회의 (다중 에이전트) <span class="pill amber">시뮬레이션</span></div>
-            <p>여러 AI 에이전트가 독립된 CLI 세션으로 번갈아 토론하며, 중간에 도담이에게 목업·방향 점검·결론 정리를 직접 호출합니다.</p>
+            <div class="card-title">5. AI 가상 회의 (다중 에이전트) <span class="pill amber">시뮬레이션</span></div>
+            <p>여러 AI 에이전트가 독립된 AI 세션(Claude · agy · Gemini · 로컬 LLM Ollama)으로 번갈아 토론하며, 중간에 도담이에게 목업·방향 점검·결론 정리를 직접 호출합니다.</p>
             <ul>
               <li><strong>프리셋 <code>italy</code></strong>: 이탈리아 7박 9일 여행 계획 (서연·민재·지훈 3인)</li>
               <li><strong>프리셋 <code>pet-mall</code></strong>: 온라인 쇼핑몰 1차 오픈 (한보람·김서연·이도윤 3인)</li>
@@ -1288,7 +1315,7 @@ npm run dev</code></pre>
 
           <div class="card">
             <div class="card-title">AI 문맥 보정 + 원문 보존 가드 (<code>server/refine.ts</code>)</div>
-            <p>확정 발언을 15초마다 최대 10개씩 활성 AI CLI(Claude/agy/Gemini)로 보내 오인식 낱말만 다듬되, 코드 안전장치가 아래 위반 시 원문을 강제 유지합니다.</p>
+            <p>확정 발언을 15초마다 최대 10개씩 활성 AI 엔진(Claude / agy / Gemini / 로컬 LLM Ollama)으로 보내 오인식 낱말만 다듬되, 코드 안전장치가 아래 위반 시 원문을 강제 유지합니다.</p>
             <ul>
               <li><strong>숫자</strong>: 숫자 나열 불일치·숫자↔한글 변환 차단</li>
               <li><strong>수량 표현</strong>: "세 개", "두 명" 등 (수+단위) 변경 차단</li>
@@ -1432,6 +1459,11 @@ npm run test:stt-bench -- --audio 회의.m4a --ref-text 정답.txt --ref-rttm �
                 <td><code>agy</code> 설치·할당량 상태 확인, 로그인 터미널 실행, 세션 초기화</td>
               </tr>
               <tr>
+                <td>로컬 LLM (Ollama)</td>
+                <td><code>GET /api/ollama/status</code><br><code>POST /api/ollama/{start,pull,reset}</code></td>
+                <td>로컬 Ollama 서버 실행 상태·설치 채팅 모델 조회, 백그라운드 자동 기동(<code>ollama serve</code>), 모델 스트리밍 다운로드, 세션 초기화</td>
+              </tr>
+              <tr>
                 <td>회의 진행</td>
                 <td><code>POST /api/meeting/start</code><br><code>POST /api/update</code><br><code>POST /api/check</code><br><code>POST /api/conclude</code><br><code>POST /api/mockup</code><br><code>POST /api/save</code></td>
                 <td>회의 시작(브랜치/맥락 준비), 도식 갱신(<strong>NDJSON 스트림</strong>), 방향 점검, 결론 카드, UI 목업 생성(<strong>NDJSON 스트림</strong>), 회의 저장</td>
@@ -1452,9 +1484,9 @@ npm run test:stt-bench -- --audio 회의.m4a --ref-text 정답.txt --ref-rttm �
                 <td>방 개설(초대 URL 발급), 방 정보, 실시간 <strong>SSE</strong> 구독, 채팅 전송, 진행자 화면 상태 동기화</td>
               </tr>
               <tr>
-                <td>음성 인식·보정</td>
-                <td><code>GET|POST /api/wlk/{status,start,stop}</code><br><code>GET|POST /api/stt/{status,start,stop}</code><br><code>WS /api/stt/stream</code><br><code>POST /api/stt/refine</code></td>
-                <td>WLK / 로컬 STT 프로세스 제어, 브라우저 PCM↔Python STT WebSocket 브리지, 확정 발언 AI 문맥 보정</td>
+                <td>음성 인식·파일·보정</td>
+                <td><code>GET|POST /api/wlk/{status,start,stop}</code><br><code>GET|POST /api/stt/{status,start,stop}</code><br><code>POST /api/stt/decode</code><br><code>GET /api/stt/audio/:id/{pcm,wav}</code><br><code>WS /api/stt/stream</code><br><code>POST /api/stt/refine</code></td>
+                <td>WLK / 로컬 STT 프로세스 제어, 업로드 음성 파일(<code>.m4a·.mp3·.wav·.zip</code> 등) 16kHz PCM 디코딩 및 스트리밍, 브라우저 PCM↔Python STT WebSocket 브리지, 확정 발언 AI 문맥 보정</td>
               </tr>
             </tbody>
           </table>
@@ -1471,6 +1503,7 @@ npm run test:stt-bench -- --audio 회의.m4a --ref-text 정답.txt --ref-rttm �
               <tr><td><code>DODAMI_STT_RUNTIME</code> / <code>PORT</code> / <code>MODEL</code> / <code>DIARIZATION</code></td><td><code>wsl</code> / <code>8766</code> / <code>large-v3-turbo</code> / <code>auto</code></td><td>로컬 STT 서버 실행 환경·포트·Whisper 모델·화자 분리 방식</td></tr>
               <tr><td><code>DODAMI_STT_DEVICE</code> / <code>COMPUTE</code> / <code>PARTIAL_SEC</code> / <code>DIAR_WINDOW</code></td><td><code>auto</code> / <code>auto</code> / <code>0.8</code> / <code>60</code></td><td>추론 장치/정밀도, 임시 자막 갱신 주기(초), 화자 재분석 창(초)</td></tr>
               <tr><td><code>DODAMI_STT_ENROLL_SIM</code> / <code>MARGIN</code> / <code>MIN_SEC</code></td><td><code>0.55</code> / <code>0.05</code> / <code>1.0</code></td><td>사전 등록 성문 매칭 코사인 유사도·마진·최소 음성 길이(초)</td></tr>
+              <tr><td><code>DODAMI_OLLAMA_URL</code></td><td><code>http://127.0.0.1:11434</code></td><td>로컬 LLM (Ollama) API 서버 주소</td></tr>
               <tr><td><code>GEMINI_API_KEY</code> / <code>GOOGLE_CLOUD_PROJECT</code></td><td>미설정</td><td>Gemini CLI 인증용 환경 변수 (웹 UI 저장값이 우선)</td></tr>
             </tbody>
           </table>
@@ -1487,17 +1520,18 @@ npm run test:stt-bench -- --audio 회의.m4a --ref-text 정답.txt --ref-rttm �
 │   └── astryxHtml.ts           # CDN import map HTML 래퍼 &amp; Spec 직렬화
 ├── server/                     # Express 5 로컬 API 서버 (127.0.0.1:8787)
 │   ├── index.ts                # REST / SSE / NDJSON / WS 라우터 및 보안 미들웨어
-│   ├── cliSession.ts           # Claude · agy · Gemini 공통 CLI 세션 팩토리
+│   ├── cliSession.ts           # Claude · agy · Gemini · Ollama 공통 AI 세션 팩토리
 │   ├── claudeAuth.ts / claudeSession.ts / claudeAi.ts
 │   ├── agyAuth.ts / agySession.ts
 │   ├── geminiAuth.ts / geminiSession.ts
+│   ├── ollamaAuth.ts / ollamaSession.ts
 │   ├── mockAi.ts / backend.ts / prompts.ts
 │   ├── mockup/                 # formGenerator · astryxGenerator · claudeGenerator · templateGenerator
 │   ├── project.ts / uiAnalyze.ts / storage.ts / room.ts / simulate.ts
 │   └── stt.ts / wlk.ts / refine.ts / refine.test.ts
 ├── src/                        # React 19 + Astryx UI 프론트엔드 (:5173)
 │   ├── App.tsx                 # 시작 ↔ 회의 ↔ 초대 참여 라우팅
-│   ├── components/             # StartScreen · Meeting · Modals · JoinScreen · ClaudeAuthBox(AiAuthBox) · ProjectPicker · MicTestPanel · SttPanel · WhisperPanel
+│   ├── components/             # StartScreen · Meeting · Modals · JoinScreen · ClaudeAuthBox(AiAuthBox) · OllamaBox · ProjectPicker · MicTestPanel · SttPanel · WhisperPanel
 │   ├── components/v4/          # ResultBoard · KanbanBoard · MockupSheet · MeetingHeader · SuggestPanel · TranscriptList · Dodami · PanelResizer
 │   ├── lib/                    # api · settings · wake · layout · evidence · resultState · room · speech · mic · micTest · pcmWorklet · sttLive · whisper · mockupDemo
 │   ├── preview/ &amp; demo/        # preview4.html · result-demo.html 전용 엔트리

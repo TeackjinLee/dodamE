@@ -5,8 +5,8 @@
 
 import { readFileSync } from 'node:fs';
 import { ASTRYX_VERSION, wrapAstryx } from '../../shared/astryxHtml';
-import type { MockupRequest } from '../../shared/types';
-import { AiError, ClaudeSession } from '../claudeSession';
+import type { CliProvider, MockupRequest } from '../../shared/types';
+import { AiError, createCliSession, type CliSession } from '../cliSession';
 import { mockupMessage, mockupProjectPrefix } from '../prompts';
 import type { MockupGenerator } from './index';
 
@@ -89,12 +89,12 @@ export function extractAstryxCode(text: string): { code: string; problems: strin
 
 export class AstryxMockupGenerator implements MockupGenerator {
   readonly name = 'astryx';
-  private session: ClaudeSession;
+  private session: CliSession;
 
   private sentProject = false;
 
-  constructor(model: string, private projectBrief?: string) {
-    this.session = new ClaudeSession({ label: 'mockup-astryx', model, systemPrompt: SYSTEM_PROMPT, turnTimeoutMs: 300_000 });
+  constructor(model: string, private projectBrief?: string, provider: CliProvider = 'claude') {
+    this.session = createCliSession(provider, { label: 'mockup-astryx', model, systemPrompt: SYSTEM_PROMPT, turnTimeoutMs: 300_000 });
   }
 
   async generate(req: MockupRequest, onProgress: (chars: number) => void) {

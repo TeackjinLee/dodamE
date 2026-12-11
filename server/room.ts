@@ -43,7 +43,10 @@ function getRoom(id: string) {
 const cleanName = (name: unknown) => String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 30);
 
 function send(c: Client, ev: RoomEvent) {
-  c.res.write(`data: ${JSON.stringify(ev)}\n\n`);
+  if (c.res.writableEnded || c.res.destroyed) return;
+  try {
+    c.res.write(`data: ${JSON.stringify(ev)}\n\n`);
+  } catch {}
 }
 
 function broadcast(room: Room, ev: RoomEvent, filter?: (c: Client) => boolean) {
@@ -88,12 +91,25 @@ export function joinRoom(id: string, name: unknown, key: unknown, res: Response)
   room.clients.add(client);
   send(client, { t: 'hello', room: info(room) });
   broadcast(room, { t: 'people', people: people(room) });
-  const ping = setInterval(() => res.write(': ping\n\n'), 25_000);
-  res.on('close', () => {
+  const ping = setInterval(() => {
+    if (res.writableEnded || res.destroyed) {
+      clearInterval(ping);
+      return;
+    }
+    try {
+      res.write(': ping\n\n');
+    } catch {
+      clearInterval(ping);
+    }
+  }, 25_000);
+  const cleanup = () => {
     clearInterval(ping);
-    room.clients.delete(client);
-    broadcast(room, { t: 'people', people: people(room) });
-  });
+    if (room.clients.delete(client)) {
+      broadcast(room, { t: 'people', people: people(room) });
+    }
+  };
+  res.on('close', cleanup);
+  res.on('error', cleanup);
 }
 
 export function postChat(id: string, name: unknown, text: unknown) {

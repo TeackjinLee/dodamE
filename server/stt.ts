@@ -9,10 +9,10 @@
 // 설치는 scripts/wsl-install-stt.sh 참고.
 
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, openSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, Server } from 'node:http';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { homedir, tmpdir } from 'node:os';
+import { extname, join } from 'node:path';
 import type { Duplex } from 'node:stream';
 import WebSocket, { WebSocketServer } from 'ws';
 import type { EnrolledVoice, SttFinal, SttStatus } from '../shared/types';
@@ -289,17 +289,17 @@ function bridge(browser: WebSocket) {
           if (typeof message.text === 'string') found.raw = message.text;
         }
       }
-      browser.send(JSON.stringify(message));
+      if (browser.readyState === WebSocket.OPEN) browser.send(JSON.stringify(message));
       return;
     }
     if (session && message.type === 'partial') {
       message.id = outId(message.id);
       message.startMs = msBase + message.startMs;
       message.endMs = msBase + message.endMs;
-      browser.send(JSON.stringify(message));
+      if (browser.readyState === WebSocket.OPEN) browser.send(JSON.stringify(message));
       return;
     }
-    browser.send(text);
+    if (browser.readyState === WebSocket.OPEN) browser.send(text);
   });
 
   browser.on('message', (data, isBinary) => {
@@ -330,4 +330,121 @@ function bridge(browser: WebSocket) {
     toPython(JSON.stringify(cfg));
   });
   browser.on('close', () => python.close());
+  browser.on('error', () => python.close());
+}
+
+// ───────── 업로드 음성 파일 디코딩 (m4a·mp3·wav·ogg·flac·zip → 16kHz 모노 s16le PCM) ─────────
+
+export interface DecodedAudio {
+  id: string;
+  name: string;
+  durationSec: number;
+  pcm: Buffer;
+}
+
+const AUDIO_EXT_RE = /\.(m4a|wav|mp3|ogg|oga|opus|flac|aac|webm|mp4|mkv|wma|amr)$/i;
+const decodedAudios = new Map<string, DecodedAudio>();
+
+function findFirstAudioFile(dir: string): string | undefined {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const nested = findFirstAudioFile(full);
+      if (nested) return nested;
+    } else if (AUDIO_EXT_RE.test(entry.name)) {
+      return full;
+    }
+  }
+  return undefined;
+}
+
+/** 업로드된 음성(또는 음성이 든 zip)을 ffmpeg 으로 16kHz 모노 PCM 으로 변환해 메모리에 보관한다. */
+export function decodeAudioUpload(raw: Buffer, originalName: string): { id: string; name: string; durationSec: number; bytes: number } {
+  if (!raw.length) throw new Error('빈 파일입니다.');
+  const safeName = (originalName || 'audio.bin').replace(/[\\/:*?"<>|]+/g, '_');
+  const dir = mkdtempSync(join(tmpdir(), 'dodami-upload-'));
+  try {
+    const ext = extname(safeName) || '.bin';
+    const rawPath = join(dir, `upload${ext}`);
+    writeFileSync(rawPath, raw);
+
+    let mediaPath = rawPath;
+    let displayName = safeName;
+
+    if (/\.zip$/i.test(ext)) {
+      const unzipDir = join(dir, 'unzipped');
+      mkdirSync(unzipDir, { recursive: true });
+      const res =
+        process.platform === 'win32'
+          ? spawnSync(
+              'powershell.exe',
+              [
+                '-NoProfile',
+                '-NonInteractive',
+                '-Command',
+                `$ProgressPreference='SilentlyContinue'; Expand-Archive -LiteralPath '${rawPath.replace(/'/g, "''")}' -DestinationPath '${unzipDir.replace(/'/g, "''")}' -Force`,
+              ],
+              { encoding: 'utf8', windowsHide: true, timeout: 60_000 },
+            )
+          : spawnSync('unzip', ['-o', '-q', rawPath, '-d', unzipDir], { encoding: 'utf8', timeout: 60_000 });
+      if (res.error || res.status !== 0) {
+        throw new Error(`ZIP 압축을 풀지 못했습니다: ${(res.stderr || res.error?.message || '').trim()}`);
+      }
+      const found = findFirstAudioFile(unzipDir);
+      if (!found) throw new Error('ZIP 파일 안에서 음성 파일(.m4a, .wav, .mp3 등)을 찾지 못했습니다.');
+      mediaPath = found;
+      displayName = found.split(/[\\/]/).pop() || safeName;
+    }
+
+    const pcmPath = join(dir, 'out.pcm');
+    const ff = spawnSync(
+      'ffmpeg',
+      ['-nostdin', '-loglevel', 'error', '-y', '-i', mediaPath, '-vn', '-ac', '1', '-ar', '16000', '-f', 's16le', pcmPath],
+      { encoding: 'utf8', windowsHide: true, timeout: 120_000 },
+    );
+    if (ff.error) throw new Error('ffmpeg 을 찾지 못했습니다. PC에 ffmpeg 이 설치되어 있어야 음성 파일을 변환할 수 있습니다.');
+    if (ff.status !== 0 || !existsSync(pcmPath)) {
+      throw new Error(`음성 파일을 16kHz PCM 으로 변환하지 못했습니다: ${(ff.stderr || '').trim()}`);
+    }
+    const pcm = readFileSync(pcmPath);
+    if (!pcm.length) throw new Error('변환된 음성 데이터가 비어 있습니다.');
+
+    const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    const durationSec = Math.round((pcm.length / 32000) * 10) / 10;
+    decodedAudios.set(id, { id, name: displayName, durationSec, pcm });
+    // 메모리가 과하게 쌓이지 않도록 최근 3개 파일만 유지한다.
+    while (decodedAudios.size > 3) {
+      const oldest = decodedAudios.keys().next().value;
+      if (oldest) decodedAudios.delete(oldest);
+      else break;
+    }
+    return { id, name: displayName, durationSec, bytes: pcm.length };
+  } finally {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {}
+  }
+}
+
+export function getDecodedAudio(id: string): DecodedAudio | undefined {
+  return decodedAudios.get(id);
+}
+
+/** 16kHz 모노 16-bit PCM 에 44바이트 WAV 헤더를 붙여 브라우저 <audio> 재생용 버퍼를 만든다. */
+export function pcmToWavBuffer(pcm: Buffer): Buffer {
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + pcm.length, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16); // PCM chunk size
+  header.writeUInt16LE(1, 20);  // PCM format
+  header.writeUInt16LE(1, 22);  // mono
+  header.writeUInt32LE(16000, 24); // sample rate
+  header.writeUInt32LE(32000, 28); // byte rate (16000 * 1 * 2)
+  header.writeUInt16LE(2, 32);  // block align
+  header.writeUInt16LE(16, 34); // bits per sample
+  header.write('data', 36);
+  header.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([header, pcm]);
 }

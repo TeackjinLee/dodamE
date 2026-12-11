@@ -15,8 +15,12 @@ export class AiError extends Error {
 }
 
 export function classifyError(message: string): ErrorKind {
-  if (/limit|rate|quota|overloaded|한도/i.test(message)) return 'rate_limit';
-  if (/log ?in|auth|credential|401|403|token/i.test(message)) return 'auth';
+  if (/no longer supported|google_cloud_project|authentication|unauthenticated|api[_ ]?key|\blog ?in\b|\bauth\b|credential|\b401\b|\b403\b/i.test(message)) {
+    return 'auth';
+  }
+  if (/\b(?:rate[ _-]?limit|limit|quota|overloaded|429|resource_exhausted|exhausted|capacity)\b|한도/i.test(message)) {
+    return 'rate_limit';
+  }
   return 'other';
 }
 

@@ -23,6 +23,7 @@ export function MeetingTopNav(props: {
   autoUpdate: boolean;
   nextAutoIn: number | null;
   pausedLabel?: string;
+  aiLabel?: string;
   onAccount?: () => void;
   onCheck: () => void;
   onConclude: () => void;
@@ -39,6 +40,13 @@ export function MeetingTopNav(props: {
           <Heading level={3} accessibilityLevel={1}>
             도담이
           </Heading>
+          {props.aiLabel && (
+            <Token
+              size="sm"
+              color={props.aiLabel.startsWith('Gemini') ? 'blue' : props.aiLabel.startsWith('로컬') ? 'teal' : 'gray'}
+              label={props.aiLabel}
+            />
+          )}
         </HStack>
       }
       endContent={
@@ -61,7 +69,16 @@ export function MeetingTopNav(props: {
                       : '자동 반영 꺼짐'}
             </Text>
           </HStack>
-          {props.onAccount && <Button label="계정" size="sm" variant="ghost" icon={<Icon icon={UserCircleIcon} />} onClick={props.onAccount} />}
+          {props.onAccount && (
+            <Button
+              label={props.aiLabel?.startsWith('로컬') ? '로컬 LLM' : '계정'}
+              tooltip={props.aiLabel ? `${props.aiLabel} 설정·계정 관리` : '계정 관리'}
+              size="sm"
+              variant="ghost"
+              icon={<Icon icon={UserCircleIcon} />}
+              onClick={props.onAccount}
+            />
+          )}
           <Button label="점검" size="sm" icon={<Icon icon={ShieldCheckIcon} />} onClick={props.onCheck} />
           <Button label="결론" size="sm" icon={<Icon icon={FlagIcon} />} onClick={props.onConclude} />
           <Button label="저장" size="sm" icon={<Icon icon={ArrowDownTrayIcon} />} onClick={props.onSave} />

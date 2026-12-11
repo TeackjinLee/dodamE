@@ -2,7 +2,9 @@ import express, { type Response } from 'express';
 import { networkInterfaces } from 'node:os';
 import { basename } from 'node:path';
 import type {
+  AiMode,
   CheckRequest,
+  CliProvider,
   ConcludeRequest,
   MockupEvent,
   MockupRequest,
@@ -17,17 +19,28 @@ import type {
   UpdateEvent,
   UpdateRequest,
 } from '../shared/types';
+import { getAgyAuthStatus, startAgyLogin } from './agyAuth';
 import type { MeetingAi } from './backend';
 import { ClaudeMeetingAi } from './claudeAi';
 import { getClaudeAuthStatus, killLoginProc, logoutClaude, startClaudeLogin, submitClaudeLoginCode } from './claudeAuth';
 import { AiError } from './claudeSession';
+import {
+  getGeminiAuthStatus,
+  killGeminiLoginProc,
+  logoutGemini,
+  saveGeminiApiKey,
+  saveGeminiCloudProject,
+  startGeminiLogin,
+  submitGeminiLoginCode,
+} from './geminiAuth';
 import { MockMeetingAi } from './mockAi';
 import { createMockupGenerator, type MockupGenerator, type MockupGeneratorKind } from './mockup';
+import { ensureOllamaRunning, getOllamaStatus, startOllamaPull } from './ollamaAuth';
 import { getSimPreset, listSimPresets, MeetingSimulation, toPresetInfo } from './simulate';
 import { checkDir, enterMeetingBranch, inspectProject, listDirs, projectBrief, ProjectError, readSession } from './project';
 import { saveMeeting } from './storage';
 import { wlkStart, wlkStatus, wlkStop } from './wlk';
-import { attachSttBridge, sttStart, sttStatus, sttStop } from './stt';
+import { attachSttBridge, decodeAudioUpload, getDecodedAudio, pcmToWavBuffer, sttStart, sttStatus, sttStop } from './stt';
 import { disposeRefine, refineMock, refineSegments } from './refine';
 import { analyzeProjectUi } from './uiAnalyze';
 import { closeAllRooms, joinRoom, openRoom, postChat, postLive, RoomError, roomInfo } from './room';
@@ -35,11 +48,12 @@ import { closeAllRooms, joinRoom, openRoom, postChat, postLive, RoomError, roomI
 const PORT = Number(process.env.DODAMI_SERVER_PORT ?? 8787);
 
 let ai: MeetingAi | undefined;
+let activeAiMode: AiMode | undefined;
 let mockup: MockupGenerator | undefined;
 let sim: MeetingSimulation | undefined;
-let mockupCfg: { kind: MockupGeneratorKind; model: string; projectBrief?: string } = { kind: 'template', model: 'opus' };
+let mockupCfg: { kind: MockupGeneratorKind; model: string; projectBrief?: string; provider: CliProvider } = { kind: 'template', model: 'opus', provider: 'claude' };
 // 확정 발언 문맥 보정(server/refine.ts)이 쓸 설정. 회의를 시작할 때 채운다.
-let refineCfg: { aiMode: 'claude' | 'mock'; model: string; brief?: string } = { aiMode: 'mock', model: 'sonnet' };
+let refineCfg: { aiMode: AiMode; model: string; brief?: string } = { aiMode: 'mock', model: 'sonnet' };
 
 function resetAllSessions() {
   ai?.reset?.();
@@ -80,7 +94,13 @@ function ndjson(res: Response) {
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders();
-  return (ev: unknown) => res.write(JSON.stringify(ev) + '\n');
+  res.on('error', () => {});
+  return (ev: unknown) => {
+    if (res.writableEnded || res.destroyed) return;
+    try {
+      res.write(JSON.stringify(ev) + '\n');
+    } catch {}
+  };
 }
 
 function requireAi(res: Response): MeetingAi | undefined {
@@ -89,7 +109,7 @@ function requireAi(res: Response): MeetingAi | undefined {
 }
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, meeting: !!ai });
+  res.json({ ok: true, meeting: !!ai, aiMode: activeAiMode });
 });
 
 // ───────── Claude 계정 상태·로그인·전환 ─────────
@@ -127,6 +147,94 @@ app.post('/api/claude/reset', async (_req, res) => {
   resetAllSessions();
   const status = await getClaudeAuthStatus();
   console.log(`[claude] 세션 초기화 완료 (loggedIn=${status.loggedIn}${status.email ? `, ${status.email}` : ''})`);
+  res.json({ ok: true, ...status });
+});
+
+// ───────── Gemini 계정 상태·로그인·API 키·전환 ─────────
+app.get('/api/gemini/status', async (_req, res) => {
+  res.json(await getGeminiAuthStatus());
+});
+
+app.post('/api/gemini/login', async (req, res) => {
+  resetAllSessions();
+  const body = (req.body ?? {}) as { switchAccount?: boolean; manualCode?: boolean };
+  const status = await startGeminiLogin(body);
+  res.json({ ok: true, ...status });
+});
+
+app.post('/api/gemini/relogin', async (req, res) => {
+  resetAllSessions();
+  const body = (req.body ?? {}) as { manualCode?: boolean };
+  const status = await startGeminiLogin({ ...body, switchAccount: true });
+  res.json({ ok: true, ...status });
+});
+
+app.post('/api/gemini/logout', async (_req, res) => {
+  resetAllSessions();
+  const status = await logoutGemini();
+  res.json({ ok: true, ...status });
+});
+
+app.post('/api/gemini/login-code', (req, res) => {
+  const ok = submitGeminiLoginCode(String(req.body?.code ?? ''));
+  if (!ok) return void res.status(400).json({ kind: 'other', message: '진행 중인 Gemini 로그인 세션이 없습니다.' });
+  res.json({ ok: true });
+});
+
+app.post('/api/gemini/api-key', async (req, res) => {
+  resetAllSessions();
+  const status = await saveGeminiApiKey(String(req.body?.apiKey ?? ''));
+  res.json({ ok: true, ...status });
+});
+
+app.post('/api/gemini/cloud-project', async (req, res) => {
+  resetAllSessions();
+  const status = await saveGeminiCloudProject(String(req.body?.cloudProject ?? ''));
+  res.json({ ok: true, ...status });
+});
+
+app.post('/api/gemini/reset', async (_req, res) => {
+  resetAllSessions();
+  const status = await getGeminiAuthStatus();
+  console.log(`[gemini] 세션 초기화 완료 (loggedIn=${status.loggedIn}${status.email ? `, ${status.email}` : ''})`);
+  res.json({ ok: true, ...status });
+});
+
+// ───────── Antigravity CLI (agy · 개인 Google 로그인) 상태·로그인·초기화 ─────────
+app.get('/api/agy/status', async (_req, res) => {
+  res.json(await getAgyAuthStatus());
+});
+
+app.post('/api/agy/login', async (_req, res) => {
+  resetAllSessions();
+  const status = await startAgyLogin();
+  res.json({ ok: true, ...status });
+});
+
+app.post('/api/agy/reset', async (_req, res) => {
+  resetAllSessions();
+  const status = await getAgyAuthStatus();
+  console.log(`[agy] 세션 초기화 완료 (loggedIn=${status.loggedIn})`);
+  res.json({ ok: true, ...status });
+});
+
+// ───────── 로컬 LLM (Ollama) 상태·기동·모델 다운로드·초기화 ─────────
+app.get('/api/ollama/status', async (_req, res) => {
+  res.json(await getOllamaStatus());
+});
+
+app.post('/api/ollama/start', async (_req, res) => {
+  res.json(await ensureOllamaRunning());
+});
+
+app.post('/api/ollama/pull', async (req, res) => {
+  res.json(await startOllamaPull(String(req.body?.model ?? '')));
+});
+
+app.post('/api/ollama/reset', async (_req, res) => {
+  resetAllSessions();
+  const status = await getOllamaStatus();
+  console.log(`[ollama] 세션 초기화 완료 (running=${status.running}, models=${status.models.length})`);
   res.json({ ok: true, ...status });
 });
 
@@ -168,15 +276,26 @@ app.post('/api/meeting/start', (req, res) => {
     }
   }
   disposeRefine();
-  if (body.aiMode === 'claude') {
-    const models = { live: body.models?.live || 'sonnet', heavy: body.models?.heavy || 'opus' };
-    ai = new ClaudeMeetingAi(meeting, models, brief);
-    refineCfg = { aiMode: 'claude', model: models.live, brief };
+  if (body.aiMode === 'claude' || body.aiMode === 'agy' || body.aiMode === 'gemini' || body.aiMode === 'ollama') {
+    const provider: CliProvider = body.aiMode;
+    const defaults =
+      provider === 'agy'
+        ? { live: 'gemini-4-carbon-low', heavy: 'gemini-4-neon-medium' }
+        : provider === 'gemini'
+          ? { live: 'gemini-3.5-flash', heavy: 'auto' }
+          : provider === 'ollama'
+            ? { live: 'qwen3:8b', heavy: 'qwen3:8b' }
+            : { live: 'sonnet', heavy: 'opus' };
+    const models = { live: body.models?.live || defaults.live, heavy: body.models?.heavy || defaults.heavy };
+    ai = new ClaudeMeetingAi(meeting, models, brief, provider);
+    activeAiMode = provider;
+    refineCfg = { aiMode: provider, model: models.live, brief };
     const kind = body.mockupEngine === 'tailwind' ? 'claude' : body.mockupEngine === 'astryx' ? 'astryx' : 'forms';
-    mockupCfg = { kind, model: models.heavy, projectBrief: brief };
+    mockupCfg = { kind, model: models.heavy, projectBrief: brief, provider };
   } else {
     ai = new MockMeetingAi(meeting);
-    mockupCfg = { kind: 'template', model: '' };
+    activeAiMode = 'mock';
+    mockupCfg = { kind: 'template', model: '', provider: 'claude' };
     refineCfg = { aiMode: 'mock', model: '' };
   }
   console.log(`[meeting] 시작: "${meeting.goal}" (${body.aiMode}, 목업 ${mockupCfg.kind})`);
@@ -225,7 +344,7 @@ app.post('/api/conclude', async (req, res) => {
 app.post('/api/mockup', async (req, res) => {
   if (!requireAi(res)) return;
   const write = ndjson(res);
-  mockup ??= createMockupGenerator(mockupCfg.kind, { model: mockupCfg.model, projectBrief: mockupCfg.projectBrief });
+  mockup ??= createMockupGenerator(mockupCfg.kind, { model: mockupCfg.model, projectBrief: mockupCfg.projectBrief, provider: mockupCfg.provider });
   try {
     const html = await mockup.generate(req.body as MockupRequest, (chars) => write({ t: 'progress', chars } satisfies MockupEvent));
     write({ t: 'html', html } satisfies MockupEvent);
@@ -292,10 +411,28 @@ app.get('/api/sim/preset', (req, res) => {
 app.post('/api/sim/start', (req, res) => {
   const body = req.body as SimStartRequest;
   sim?.dispose();
+  const simMode: AiMode =
+    body.aiMode === 'agy'
+      ? 'agy'
+      : body.aiMode === 'gemini'
+        ? 'gemini'
+        : body.aiMode === 'ollama'
+          ? 'ollama'
+          : body.aiMode === 'claude'
+            ? 'claude'
+            : 'mock';
+  const defaultSimModel =
+    simMode === 'agy'
+      ? 'gemini-4-carbon-low'
+      : simMode === 'gemini'
+        ? 'gemini-3.5-flash'
+        : simMode === 'ollama'
+          ? 'qwen3:8b'
+          : 'sonnet';
   sim = new MeetingSimulation(
     body.preset,
-    body.aiMode === 'claude' ? 'claude' : 'mock',
-    body.model || 'sonnet',
+    simMode,
+    body.model || defaultSimModel,
     Number(body.turns) || undefined,
     { meeting: body.meeting, projectBrief: mockupCfg.projectBrief },
   );
@@ -405,6 +542,53 @@ app.get('/api/stt/status', async (_req, res) => res.json(await sttStatus()));
 app.post('/api/stt/start', async (req, res) => res.json(await sttStart({ model: req.body?.model, diarization: req.body?.diarization })));
 app.post('/api/stt/stop', async (_req, res) => res.json(await sttStop()));
 
+// 업로드된 음성 파일(m4a·mp3·wav·zip 등)을 16kHz 모노 PCM 으로 변환해 실시간 스트리밍 재현에 쓴다.
+app.post('/api/stt/decode', express.raw({ type: 'application/octet-stream', limit: '250mb' }), (req, res) => {
+  try {
+    const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    const rawName = String(req.headers['x-filename'] ?? 'audio.bin');
+    let name = rawName;
+    try {
+      name = decodeURIComponent(rawName);
+    } catch {}
+    const info = decodeAudioUpload(raw, name);
+    console.log(`[stt-upload] ${info.name} (${info.durationSec}s, ${(info.bytes / 1024 / 1024).toFixed(1)}MB PCM)`);
+    res.json(info);
+  } catch (e) {
+    sendError(res, e);
+  }
+});
+
+app.get('/api/stt/audio/:id/pcm', (req, res) => {
+  const item = getDecodedAudio(req.params.id);
+  if (!item) return void res.status(404).json({ kind: 'other', message: '업로드한 음성 파일을 찾지 못했습니다. 다시 선택해 주세요.' });
+  res.setHeader('Content-Type', 'application/octet-stream');
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(item.pcm);
+});
+
+app.get('/api/stt/audio/:id/wav', (req, res) => {
+  const item = getDecodedAudio(req.params.id);
+  if (!item) return void res.status(404).end();
+  const wav = pcmToWavBuffer(item.pcm);
+  res.setHeader('Content-Type', 'audio/wav');
+  res.setHeader('Accept-Ranges', 'bytes');
+  const range = req.headers.range;
+  if (range) {
+    const m = range.match(/bytes=(\d+)-(\d*)/);
+    if (m) {
+      const start = Number(m[1]);
+      const end = m[2] ? Math.min(Number(m[2]), wav.length - 1) : wav.length - 1;
+      res.status(206);
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${wav.length}`);
+      res.setHeader('Content-Length', String(end - start + 1));
+      return void res.end(wav.subarray(start, end + 1));
+    }
+  }
+  res.setHeader('Content-Length', String(wav.length));
+  res.send(wav);
+});
+
 // 확정 발언 문맥 보정. 원문(raw)과 보정본(text)을 따로 돌려준다. 숫자·부정·사람 이름·화자는 서버가 막는다.
 app.post('/api/stt/refine', async (req, res) => {
   try {
@@ -419,8 +603,20 @@ app.post('/api/stt/refine', async (req, res) => {
       segments,
       context: (body?.context ?? []).slice(-6),
     };
-    const mock = (body?.aiMode ?? refineCfg.aiMode) !== 'claude';
-    res.json(mock ? refineMock(request) : await refineSegments(request, refineCfg.model || 'sonnet', refineCfg.brief));
+    const mode = body?.aiMode ?? refineCfg.aiMode;
+    if (mode !== 'claude' && mode !== 'agy' && mode !== 'gemini' && mode !== 'ollama') {
+      res.json(refineMock(request));
+    } else {
+      const defaultModel =
+        mode === 'agy'
+          ? 'gemini-4-carbon-low'
+          : mode === 'gemini'
+            ? 'gemini-3.5-flash'
+            : mode === 'ollama'
+              ? 'qwen3:8b'
+              : 'sonnet';
+      res.json(await refineSegments(request, refineCfg.model || defaultModel, refineCfg.brief, mode));
+    }
   } catch (e) {
     sendError(res, e);
   }
@@ -428,8 +624,19 @@ app.post('/api/stt/refine', async (req, res) => {
 
 // 폴더 목록·프로젝트 파일을 읽는 API 가 있으므로 이 컴퓨터에서만 접속을 받는다.
 const server = app.listen(PORT, '127.0.0.1', () => console.log(`도담이 서버: http://127.0.0.1:${PORT}`));
+server.on('error', (err: NodeJS.ErrnoException) => {
+  console.error(`[server] 포트 ${PORT} 바인딩 오류:`, err.code || err.message);
+});
 // 브라우저 마이크(PCM) ↔ 로컬 음성 처리 서버 WebSocket 다리
 attachSttBridge(server);
+
+// 일시적인 소켓 리셋(ECONNRESET 등)으로 백엔드 서버 프로세스가 죽지 않도록 보호한다.
+process.on('uncaughtException', (err) => {
+  console.error('[uncaughtException]', err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[unhandledRejection]', reason);
+});
 
 function shutdown() {
   ai?.dispose();
@@ -437,6 +644,7 @@ function shutdown() {
   sim?.dispose();
   closeAllRooms();
   killLoginProc();
+  killGeminiLoginProc();
   server.close();
   process.exit(0);
 }

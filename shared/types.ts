@@ -150,7 +150,8 @@ export function participantLabel(p: ParticipantProfile): string {
   return extra ? `${p.name}(${extra})` : p.name;
 }
 
-export type AiMode = 'claude' | 'mock';
+export type CliProvider = 'claude' | 'agy' | 'gemini' | 'ollama';
+export type AiMode = CliProvider | 'mock';
 
 export type MockupEngine = 'forms' | 'astryx' | 'tailwind';
 
@@ -419,18 +420,40 @@ export interface SessionSnapshot {
   suggests: MockupSuggest[];
 }
 
-// ───────── Claude CLI 계정 상태·로그인 ─────────
-export interface ClaudeAuthStatus {
+// ───────── CLI(Claude / Gemini) 계정 상태·로그인 ─────────
+export interface CliAuthStatus {
   loggedIn: boolean;
   email?: string;
   authMethod?: string;
   subscriptionType?: string;
   orgName?: string;
+  cloudProject?: string;
+  quotaSummary?: string[];
+  cliInstalled?: boolean;
   loginState: 'idle' | 'pending' | 'success' | 'error';
   loginUrl?: string;
   loginOutput?: string;
   loginError?: string;
   needsCode?: boolean;
+}
+export type ClaudeAuthStatus = CliAuthStatus;
+export type GeminiAuthStatus = CliAuthStatus;
+
+// ───────── 로컬 LLM (Ollama) 상태·모델 목록 ─────────
+export interface OllamaModelInfo {
+  name: string;
+  sizeGb: number;
+  parameterSize?: string;
+  quantization?: string;
+}
+
+export interface OllamaStatus {
+  installed: boolean;
+  running: boolean;
+  url: string;
+  models: OllamaModelInfo[];
+  pulling?: { model: string; status: string; completed?: number; total?: number } | null;
+  error?: string;
 }
 
 // ───────── 회의방: 여러 사람이 채팅으로 같은 화면을 함께 만든다 ─────────

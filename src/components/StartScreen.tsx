@@ -1,9 +1,9 @@
 // 시작 화면. Astryx 폼 부품(TextInput·TextArea·SegmentedControl·Selector·Button)으로만 만든다.
-import { Banner, Button, Card, Divider, SegmentedControl, SegmentedControlItem, Selector, Text, TextArea, TextInput, Token } from '@astryxdesign/core';
+import { Banner, Button, Card, Divider, SegmentedControl, SegmentedControlItem, Selector, Spinner, Switch, Text, TextArea, TextInput, Token } from '@astryxdesign/core';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Heading } from '@astryxdesign/core/Text';
-import { useState } from 'react';
-import type { AiMode, EnrolledVoice, MeetingInfo, ParticipantProfile, ProjectInfo, RoomInfo, SessionSnapshot, SimPresetInfo } from '../../shared/types';
+import { useRef, useState } from 'react';
+import type { AiMode, EnrolledVoice, MeetingInfo, OllamaModelInfo, ParticipantProfile, ProjectInfo, RoomInfo, SessionSnapshot, SimPresetInfo } from '../../shared/types';
 import { SAMPLE_MEETING } from '../lib/sample';
 import type { Settings } from '../lib/settings';
 import { MIC_HELP, requestMic, speechSupported } from '../lib/mic';
@@ -11,15 +11,39 @@ import { MicPanel } from './MicPanel';
 import { WhisperPanel } from './WhisperPanel';
 import { MicTestPanel } from './MicTestPanel';
 import { SttPanel } from './SttPanel';
-import { ClaudeAuthBox } from './ClaudeAuthBox';
+import { AiAuthBox } from './ClaudeAuthBox';
+import { OllamaBox } from './OllamaBox';
 import { ProjectPicker } from './ProjectPicker';
 import { Dodami } from './v4/Dodami';
 
-/** 모델 고르기 목록. Claude CLI 가 받는 별칭 그대로 쓴다. */
-const MODEL_OPTIONS = [
+/** 모델 고르기 목록. 각 CLI 가 받는 모델 이름 그대로 쓴다. */
+const CLAUDE_MODEL_OPTIONS = [
   { value: 'haiku', label: 'haiku (가장 빠름)' },
   { value: 'sonnet', label: 'sonnet (균형)' },
   { value: 'opus', label: 'opus (가장 똑똑함)' },
+];
+
+const AGY_MODEL_OPTIONS = [
+  { value: 'gemini-4-carbon-low', label: 'Gemini 4 Carbon (가장 빠름)' },
+  { value: 'gemini-4-carbon-medium', label: 'Gemini 4 Carbon (균형)' },
+  { value: 'gemini-4-hydrogen-low', label: 'Gemini 4 Hydrogen (경량)' },
+  { value: 'gemini-4-hydrogen-medium', label: 'Gemini 4 Hydrogen (균형)' },
+  { value: 'gemini-4-neon-medium', label: 'Gemini 4 Neon (고성능)' },
+  { value: 'gemini-4-neon-high', label: 'Gemini 4 Neon (최고 성능)' },
+];
+
+const GEMINI_MODEL_OPTIONS = [
+  { value: 'auto', label: 'auto (자동 선택 · 추천)' },
+  { value: 'gemini-3.1-flash-lite', label: 'gemini-3.1-flash-lite (가장 빠름)' },
+  { value: 'gemini-3.5-flash', label: 'gemini-3.5-flash (균형)' },
+  { value: 'gemini-3.8-flash', label: 'gemini-3.8-flash (최신 Flash)' },
+];
+
+const DEFAULT_OLLAMA_OPTIONS = [
+  { value: 'qwen3:8b', label: 'qwen3:8b (한국어·JSON 주력)' },
+  { value: 'gemma3:latest', label: 'gemma3:latest (경량 다국어)' },
+  { value: 'qwen3:4b', label: 'qwen3:4b (로컬 STT 동시 실행 추천)' },
+  { value: 'exaone3.5:7.8b', label: 'exaone3.5:7.8b (한국어 특화)' },
 ];
 
 export type InputSource =
@@ -31,6 +55,15 @@ export type InputSource =
       kind: 'mic';
       engine?: 'browser' | 'whisper' | 'local';
       /** 회의 전 마이크 테스트에서 등록해 둔 목소리. 'local' 엔진에서만 쓴다. */
+      enrolled?: EnrolledVoice[];
+    }
+  | {
+      kind: 'audio';
+      audioId: string;
+      name: string;
+      durationSec: number;
+      speed: number;
+      audible: boolean;
       enrolled?: EnrolledVoice[];
     }
   | { kind: 'replay'; script: string; speed: number }
@@ -51,7 +84,16 @@ export function StartScreen(props: {
   const [simPresets, setSimPresets] = useState<SimPresetInfo[]>([]);
   const [simPresetId, setSimPresetId] = useState('italy');
   const [simTurns, setSimTurns] = useState(12);
-  const [simModel, setSimModel] = useState('sonnet');
+  const [simModel, setSimModel] = useState(() =>
+    settings.aiMode === 'agy'
+      ? 'gemini-4-carbon-low'
+      : settings.aiMode === 'gemini'
+        ? 'gemini-3.5-flash'
+        : settings.aiMode === 'ollama'
+          ? settings.ollamaLiveModel || 'qwen3:8b'
+          : 'sonnet',
+  );
+  const [ollamaModels, setOllamaModels] = useState<OllamaModelInfo[]>([]);
   const [micReady, setMicReady] = useState(false);
   /** 회의 전 마이크 테스트에서 등록한 목소리 */
   const [enrolled, setEnrolled] = useState<EnrolledVoice[]>([]);
@@ -60,6 +102,12 @@ export function StartScreen(props: {
   const engine = settings.micEngine;
   const [script, setScript] = useState(SAMPLE_MEETING.script);
   const [speed, setSpeed] = useState(2);
+  const [audioFile, setAudioFile] = useState<{ id: string; name: string; durationSec: number; bytes: number } | null>(null);
+  const [audioSpeed, setAudioSpeed] = useState(1);
+  const [audioAudible, setAudioAudible] = useState(true);
+  const [audioUploading, setAudioUploading] = useState(false);
+  const [audioError, setAudioError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [project, setProject] = useState<ProjectInfo>();
@@ -139,7 +187,44 @@ export function StartScreen(props: {
 
   const chooseSource = (v: string) => {
     if (v === 'sim') void chooseSim();
-    else setSource(v as SourceKind);
+    else {
+      if (v === 'audio' && !settings.autoUpdate) onSettings({ ...settings, autoUpdate: true });
+      setSource(v as SourceKind);
+    }
+  };
+
+  const fmtAudioDuration = (sec: number) => {
+    const s = Math.max(0, Math.round(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}분 ${String(r).padStart(2, '0')}초`;
+  };
+
+  const uploadAudio = async (file: File) => {
+    setAudioUploading(true);
+    setAudioError('');
+    setError('');
+    try {
+      const r = await fetch('/api/stt/decode', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'X-Filename': encodeURIComponent(file.name),
+        },
+        body: file,
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data?.message || `음성 변환 실패 (${r.status})`);
+      setAudioFile(data);
+      if (!goal.trim()) {
+        const stem = String(data.name || file.name).replace(/\.[^.]+$/, '');
+        setGoal(`${stem} 회의 정리`);
+      }
+    } catch (e: any) {
+      setAudioError(e?.message ?? String(e));
+    } finally {
+      setAudioUploading(false);
+    }
   };
 
   const start = async () => {
@@ -147,7 +232,20 @@ export function StartScreen(props: {
     setError('');
     if (source === 'mic' && engine === 'local' && !sttReady) {
       setError('로컬 음성 처리 서버가 준비되지 않았습니다. [켜기]를 눌러 "준비됨"이 된 뒤에 시작하세요.');
+      setBusy(false);
       return;
+    }
+    if (source === 'audio') {
+      if (!sttReady) {
+        setError('로컬 음성 처리 서버가 준비되지 않았습니다. 위에서 [켜기]를 눌러 "준비됨"이 된 뒤에 시작하세요.');
+        setBusy(false);
+        return;
+      }
+      if (!audioFile) {
+        setError('먼저 음성 파일(.m4a, .wav, .mp3, .zip 등)을 선택해 주세요.');
+        setBusy(false);
+        return;
+      }
     }
     if (source === 'mic' && engine === 'whisper' && !wlkReady) {
       setError('화자 구분 음성 인식 서버가 아직 준비되지 않았습니다. [켜기]를 누르고 "준비됨"이 될 때까지 기다려 주세요.');
@@ -173,10 +271,20 @@ export function StartScreen(props: {
         source === 'chat'
           ? { kind: 'chat', name: settings.myName.trim() || '진행자' }
           : source === 'mic'
-          ? { kind: 'mic', engine, enrolled: engine === 'local' && enrolled.length ? enrolled : undefined }
-          : source === 'sim'
-            ? { kind: 'sim', preset: simPresetId, turns: simTurns, model: simModel }
-            : { kind: 'replay', script, speed },
+            ? { kind: 'mic', engine, enrolled: engine === 'local' && enrolled.length ? enrolled : undefined }
+            : source === 'audio'
+              ? {
+                  kind: 'audio',
+                  audioId: audioFile!.id,
+                  name: audioFile!.name,
+                  durationSec: audioFile!.durationSec,
+                  speed: audioSpeed,
+                  audible: audioAudible,
+                  enrolled: enrolled.length ? enrolled : undefined,
+                }
+              : source === 'sim'
+                ? { kind: 'sim', preset: simPresetId, turns: simTurns, model: simModel }
+                : { kind: 'replay', script, speed },
         project ? { path: project.path, resume, uiFiles: selectedUiFiles.length ? selectedUiFiles : undefined } : undefined,
       );
     } catch (e: any) {
@@ -185,7 +293,55 @@ export function StartScreen(props: {
     }
   };
 
-  const setMode = (aiMode: AiMode) => onSettings({ ...settings, aiMode });
+  const isAgy = settings.aiMode === 'agy';
+  const isGemini = settings.aiMode === 'gemini';
+  const isOllama = settings.aiMode === 'ollama';
+  const isRealAi = settings.aiMode === 'claude' || isAgy || isGemini || isOllama;
+
+  const ollamaModelOptions = (() => {
+    if (!ollamaModels.length) return DEFAULT_OLLAMA_OPTIONS;
+    const opts = ollamaModels.map((m) => ({
+      value: m.name,
+      label: `${m.name}${m.sizeGb ? ` (${m.sizeGb}GB · 설치됨)` : ' (설치됨)'}`,
+    }));
+    for (const cur of [settings.ollamaLiveModel, settings.ollamaHeavyModel]) {
+      if (cur && !opts.some((o) => o.value === cur)) {
+        opts.push({ value: cur, label: `${cur} (미설치)` });
+      }
+    }
+    return opts;
+  })();
+
+  const handleOllamaModels = (models: OllamaModelInfo[]) => {
+    setOllamaModels(models);
+    if (!models.length) return;
+    const names = new Set(models.map((m) => m.name));
+    const preferred = models.find((m) => m.name.startsWith('qwen3'))?.name ?? models[0].name;
+    const nextLive = names.has(settings.ollamaLiveModel) ? settings.ollamaLiveModel : preferred;
+    const nextHeavy = names.has(settings.ollamaHeavyModel) ? settings.ollamaHeavyModel : preferred;
+    if (nextLive !== settings.ollamaLiveModel || nextHeavy !== settings.ollamaHeavyModel) {
+      onSettings({ ...settings, ollamaLiveModel: nextLive, ollamaHeavyModel: nextHeavy });
+    }
+    if (settings.aiMode === 'ollama' && !names.has(simModel)) {
+      setSimModel(preferred);
+    }
+  };
+
+  const modelOptions = isAgy ? AGY_MODEL_OPTIONS : isGemini ? GEMINI_MODEL_OPTIONS : isOllama ? ollamaModelOptions : CLAUDE_MODEL_OPTIONS;
+  const engineLabel = isAgy ? 'Antigravity(agy)' : isGemini ? 'Gemini CLI' : isOllama ? '로컬 LLM(Ollama)' : 'Claude CLI';
+
+  const setMode = (aiMode: AiMode) => {
+    onSettings({ ...settings, aiMode });
+    if (aiMode === 'agy' && !AGY_MODEL_OPTIONS.some((o) => o.value === simModel)) {
+      setSimModel('gemini-4-carbon-low');
+    } else if (aiMode === 'gemini' && !GEMINI_MODEL_OPTIONS.some((o) => o.value === simModel)) {
+      setSimModel('gemini-3.5-flash');
+    } else if (aiMode === 'ollama' && !ollamaModelOptions.some((o) => o.value === simModel)) {
+      setSimModel(ollamaModelOptions[0]?.value ?? 'qwen3:8b');
+    } else if (aiMode === 'claude' && !CLAUDE_MODEL_OPTIONS.some((o) => o.value === simModel)) {
+      setSimModel('sonnet');
+    }
+  };
 
   return (
     <div className="start">
@@ -245,7 +401,8 @@ export function StartScreen(props: {
             <SegmentedControl value={source} onChange={chooseSource} label="입력 방식" layout="fill">
               <SegmentedControlItem value="chat" label="채팅 (타이핑)" />
               <SegmentedControlItem value="mic" label={speechSupported() ? '마이크' : '마이크 (Chrome/Edge 필요)'} />
-              <SegmentedControlItem value="replay" label="녹취 재생 (테스트)" />
+              <SegmentedControlItem value="audio" label="음성 파일 (로컬 STT)" />
+              <SegmentedControlItem value="replay" label="대본 재생" />
               <SegmentedControlItem value="sim" label="AI 가상 회의" />
             </SegmentedControl>
 
@@ -335,9 +492,9 @@ export function StartScreen(props: {
                       {simPresetId === 'custom'
                         ? `위에서 입력한 목표("${goal.trim() || '미입력'}")와 안건${project ? `, 참고 프로젝트(${project.name})` : ''}을 바탕으로 에이전트들이 실제 회의를 진행합니다.`
                         : activeSimPreset?.description ?? 'AI 에이전트들이 회의를 진행합니다.'}{' '}
-                      {settings.aiMode === 'claude'
-                        ? '각 에이전트가 독립된 Claude CLI 세션을 하나씩 쓰고, 중간에 "도담아, 목업 만들어줘", "방향 잘 가고 있어?", "결론 정리해줘"를 직접 부릅니다.'
-                        : '모의 AI 에서는 미리 써 둔 대화가 흘러갑니다. 실제 에이전트 대화는 AI 를 Claude CLI 로 바꾸세요.'}
+                      {isRealAi
+                        ? `각 에이전트가 독립된 ${engineLabel} 세션을 하나씩 쓰고, 중간에 "도담아, 목업 만들어줘", "방향 잘 가고 있어?", "결론 정리해줘"를 직접 부릅니다.`
+                        : '모의 AI 에서는 미리 써 둔 대화가 흘러갑니다. 실제 에이전트 대화는 AI 를 Claude 또는 Gemini 로 바꾸세요.'}
                     </Text>
                   </VStack>
                   <HStack gap={3} wrap="wrap">
@@ -352,14 +509,128 @@ export function StartScreen(props: {
                       label="에이전트 모델"
                       value={simModel}
                       onChange={(v) => v && setSimModel(v)}
-                      options={MODEL_OPTIONS}
-                      isDisabled={settings.aiMode !== 'claude'}
-                      disabledMessage="Claude CLI 모드에서만 바꿀 수 있습니다"
-                      width={180}
+                      options={modelOptions}
+                      isDisabled={!isRealAi}
+                      disabledMessage="실제 AI 엔진(Claude · Gemini · 로컬 LLM) 모드에서만 바꿀 수 있습니다"
+                      width={230}
                     />
                   </HStack>
                 </VStack>
               </Card>
+            )}
+
+            {source === 'audio' && (
+              <VStack gap={3}>
+                <SttPanel
+                  model={settings.sttModel}
+                  diarization={settings.sttDiarization}
+                  onPick={(next) => onSettings({ ...settings, ...next })}
+                  onReady={setSttReady}
+                />
+                <Card variant="muted" padding={4}>
+                  <VStack gap={3}>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="audio/*,.m4a,.wav,.mp3,.ogg,.flac,.aac,.webm,.mp4,.zip"
+                      style={{ display: 'none' }}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (f) void uploadAudio(f);
+                      }}
+                    />
+                    <HStack gap={2} vAlign="center" wrap="wrap">
+                      <Text weight="semibold">음성 파일 업로드 (실시간 스트리밍 재현)</Text>
+                      {audioFile && <Token size="sm" color="green" label={`준비됨 · ${fmtAudioDuration(audioFile.durationSec)}`} />}
+                      <span className="spacer" />
+                      <Button
+                        size="sm"
+                        variant={audioFile ? 'secondary' : 'primary'}
+                        label={audioUploading ? '16kHz 변환 중…' : audioFile ? '다른 파일 선택' : '음성 파일 선택'}
+                        isLoading={audioUploading}
+                        onClick={() => fileInputRef.current?.click()}
+                      />
+                    </HStack>
+
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => !audioUploading && fileInputRef.current?.click()}
+                      onKeyDown={(e) => {
+                        if (!audioUploading && (e.key === 'Enter' || e.key === ' ')) {
+                          e.preventDefault();
+                          fileInputRef.current?.click();
+                        }
+                      }}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const f = e.dataTransfer.files?.[0];
+                        if (f && !audioUploading) void uploadAudio(f);
+                      }}
+                      style={{
+                        border: '1.5px dashed var(--color-border)',
+                        borderRadius: 'var(--radius-container)',
+                        padding: '14px 16px',
+                        cursor: audioUploading ? 'wait' : 'pointer',
+                        background: 'var(--color-background-card, #ffffff)',
+                      }}
+                    >
+                      {audioUploading ? (
+                        <HStack gap={2} vAlign="center">
+                          <Spinner size="sm" label="음성 변환 중" />
+                          <Text type="supporting" color="secondary">
+                            ffmpeg 으로 16kHz 모노 PCM 으로 변환하고 있습니다…
+                          </Text>
+                        </HStack>
+                      ) : audioFile ? (
+                        <HStack gap={2} vAlign="center" wrap="wrap">
+                          <Text weight="medium">{audioFile.name}</Text>
+                          <Text type="supporting" color="secondary">
+                            {fmtAudioDuration(audioFile.durationSec)} · {(audioFile.bytes / 1024 / 1024).toFixed(1)} MB PCM
+                          </Text>
+                        </HStack>
+                      ) : (
+                        <Text type="supporting" color="secondary">
+                          여기에 음성 파일(.m4a · .wav · .mp3 · .ogg · .zip 등)을 끌어 놓거나 클릭해서 고르세요. 실제 사람이 말하는 것처럼 로컬 음성 처리 서버로 스트리밍해 임시 자막·확정 자막·자동 화자 구분을 그대로 재현합니다.
+                        </Text>
+                      )}
+                    </div>
+
+                    <HStack gap={4} vAlign="end" wrap="wrap">
+                      <Selector
+                        label="스트리밍 속도"
+                        value={String(audioSpeed)}
+                        onChange={(v) => v && setAudioSpeed(Number(v))}
+                        options={[
+                          { value: '1', label: '1배속 (실제 말하는 속도)' },
+                          { value: '2', label: '2배속' },
+                          { value: '4', label: '4배속 (빠른 인식)' },
+                          { value: '8', label: '8배속 (최대 속도)' },
+                        ]}
+                        width={210}
+                      />
+                      <VStack gap={1}>
+                        <Switch
+                          label="스피커로 소리 함께 듣기"
+                          value={audioAudible && audioSpeed <= 2}
+                          isDisabled={audioSpeed > 2}
+                          onChange={setAudioAudible}
+                          size="sm"
+                        />
+                        {audioSpeed > 2 && (
+                          <Text type="supporting" color="secondary">
+                            소리 재생은 2배속 이하에서만 지원합니다
+                          </Text>
+                        )}
+                      </VStack>
+                    </HStack>
+
+                    {audioError && <Banner status="error" title="음성 파일을 읽지 못했습니다" description={audioError} collapsible={false} />}
+                  </VStack>
+                </Card>
+              </VStack>
             )}
 
             {source === 'replay' && (
@@ -381,26 +652,55 @@ export function StartScreen(props: {
           <VStack gap={3}>
             <Text type="label">AI</Text>
             <SegmentedControl value={settings.aiMode} onChange={(v) => setMode(v as AiMode)} label="AI 엔진" layout="fill">
-              <SegmentedControlItem value="claude" label="Claude CLI (구독 로그인, 추가 요금 없음)" />
-              <SegmentedControlItem value="mock" label="모의 AI (화면 시험용)" />
+              <SegmentedControlItem value="claude" label="Claude CLI" />
+              <SegmentedControlItem value="agy" label="Gemini (agy · 로그인)" />
+              <SegmentedControlItem value="gemini" label="Gemini CLI (API 키)" />
+              <SegmentedControlItem value="ollama" label="로컬 LLM (Ollama)" />
+              <SegmentedControlItem value="mock" label="모의 AI" />
             </SegmentedControl>
-            {settings.aiMode === 'claude' && (
+            {isRealAi && (
               <VStack gap={3}>
-                <ClaudeAuthBox />
+                {isOllama ? (
+                  <OllamaBox onModels={handleOllamaModels} />
+                ) : (
+                  <AiAuthBox provider={settings.aiMode as 'claude' | 'agy' | 'gemini'} />
+                )}
                 <HStack gap={3} wrap="wrap" vAlign="end">
                   <Selector
                     label="진행 중 도식 모델"
-                    value={settings.liveModel}
-                    onChange={(v) => v && onSettings({ ...settings, liveModel: v })}
-                    options={MODEL_OPTIONS}
-                    width={180}
+                    value={isAgy ? settings.agyLiveModel : isGemini ? settings.geminiLiveModel : isOllama ? settings.ollamaLiveModel : settings.liveModel}
+                    onChange={(v) =>
+                      v &&
+                      onSettings(
+                        isAgy
+                          ? { ...settings, agyLiveModel: v }
+                          : isGemini
+                            ? { ...settings, geminiLiveModel: v }
+                            : isOllama
+                              ? { ...settings, ollamaLiveModel: v }
+                              : { ...settings, liveModel: v },
+                      )
+                    }
+                    options={modelOptions}
+                    width={isAgy || isGemini || isOllama ? 240 : 180}
                   />
                   <Selector
                     label="결론·목업 모델"
-                    value={settings.heavyModel}
-                    onChange={(v) => v && onSettings({ ...settings, heavyModel: v })}
-                    options={MODEL_OPTIONS}
-                    width={180}
+                    value={isAgy ? settings.agyHeavyModel : isGemini ? settings.geminiHeavyModel : isOllama ? settings.ollamaHeavyModel : settings.heavyModel}
+                    onChange={(v) =>
+                      v &&
+                      onSettings(
+                        isAgy
+                          ? { ...settings, agyHeavyModel: v }
+                          : isGemini
+                            ? { ...settings, geminiHeavyModel: v }
+                            : isOllama
+                              ? { ...settings, ollamaHeavyModel: v }
+                              : { ...settings, heavyModel: v },
+                      )
+                    }
+                    options={modelOptions}
+                    width={isAgy || isGemini || isOllama ? 240 : 180}
                   />
                   <VStack gap={1}>
                     <Text type="label">목업 스타일</Text>
@@ -411,6 +711,11 @@ export function StartScreen(props: {
                     </SegmentedControl>
                   </VStack>
                 </HStack>
+                {isOllama && settings.mockupEngine !== 'forms' && (
+                  <Text type="supporting" color="secondary">
+                    로컬 4B~8B 모델에서는 자유형 코드 생성보다 <b>Astryx 양식</b> 목업이 훨씬 빠르고 안정적으로 그려집니다.
+                  </Text>
+                )}
               </VStack>
             )}
           </VStack>

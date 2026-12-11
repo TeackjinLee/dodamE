@@ -4,7 +4,7 @@
 //   2) 아래 createMockupGenerator 에서 이름으로 골라 돌려주면 된다.
 // 화면과 서버의 나머지 부분은 이 인터페이스만 쓰므로 고칠 필요가 없다.
 
-import type { MockupRequest } from '../../shared/types';
+import type { CliProvider, MockupRequest } from '../../shared/types';
 import { AstryxMockupGenerator } from './astryxGenerator';
 import { ClaudeMockupGenerator } from './claudeGenerator';
 import { FormMockupGenerator } from './formGenerator';
@@ -20,12 +20,13 @@ export interface MockupGenerator {
 export type MockupGeneratorKind = 'forms' | 'astryx' | 'claude' | 'template';
 
 /** projectBrief: 참고 프로젝트 맥락. 있으면 첫 목업 요청에 붙여, 그 프로젝트의 화면 구조·용어에 맞춘다. */
-export function createMockupGenerator(kind: MockupGeneratorKind, opts: { model: string; projectBrief?: string }): MockupGenerator {
+export function createMockupGenerator(kind: MockupGeneratorKind, opts: { model: string; projectBrief?: string; provider?: CliProvider }): MockupGenerator {
+  const provider = opts.provider ?? 'claude';
   // forms: 미리 만든 Astryx 양식 컴포넌트를 골라 데이터만 채운다 (shared/astryx-templates.js)
-  if (kind === 'forms') return new FormMockupGenerator(opts.model, opts.projectBrief);
+  if (kind === 'forms') return new FormMockupGenerator(opts.model, opts.projectBrief, provider);
   // astryx: 메타의 Astryx 디자인 시스템 컴포넌트로 화면 코드를 자유롭게 짠다
-  if (kind === 'astryx') return new AstryxMockupGenerator(opts.model, opts.projectBrief);
+  if (kind === 'astryx') return new AstryxMockupGenerator(opts.model, opts.projectBrief, provider);
   // claude: Tailwind 로 자유롭게 그린다
-  if (kind === 'claude') return new ClaudeMockupGenerator(opts.model, opts.projectBrief);
+  if (kind === 'claude') return new ClaudeMockupGenerator(opts.model, opts.projectBrief, provider);
   return new TemplateMockupGenerator();
 }

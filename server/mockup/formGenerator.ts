@@ -4,8 +4,8 @@
 
 import { readFileSync } from 'node:fs';
 import { FORM_GUIDE, renderFormMockup, validateFormSpec, type FormSpec } from '../../shared/formMockup';
-import type { MockupRequest } from '../../shared/types';
-import { AiError, ClaudeSession, extractJsonObject } from '../claudeSession';
+import type { CliProvider, MockupRequest } from '../../shared/types';
+import { AiError, createCliSession, extractJsonObject, type CliSession } from '../cliSession';
 import { mockupMessage, mockupProjectPrefix } from '../prompts';
 import { AstryxMockupGenerator } from './astryxGenerator';
 import type { MockupGenerator } from './index';
@@ -29,14 +29,14 @@ ${FORM_GUIDE}
 
 export class FormMockupGenerator implements MockupGenerator {
   readonly name = 'forms';
-  private session: ClaudeSession;
+  private session: CliSession;
   private sentProject = false;
   private freeform?: AstryxMockupGenerator;
   /** 마지막 목업이 자유형이었으면 수정 요청도 자유형으로 보낸다. */
   private lastWasFreeform = false;
 
-  constructor(private model: string, private projectBrief?: string) {
-    this.session = new ClaudeSession({ label: 'mockup-forms', model, systemPrompt: SYSTEM_PROMPT, turnTimeoutMs: 300_000 });
+  constructor(private model: string, private projectBrief?: string, private provider: CliProvider = 'claude') {
+    this.session = createCliSession(this.provider, { label: 'mockup-forms', model, systemPrompt: SYSTEM_PROMPT, turnTimeoutMs: 300_000 });
   }
 
   async generate(req: MockupRequest, onProgress: (chars: number) => void) {
@@ -67,7 +67,7 @@ export class FormMockupGenerator implements MockupGenerator {
 
   private toFreeform(req: MockupRequest, onProgress: (chars: number) => void) {
     this.lastWasFreeform = true;
-    this.freeform ??= new AstryxMockupGenerator(this.model, this.projectBrief);
+    this.freeform ??= new AstryxMockupGenerator(this.model, this.projectBrief, this.provider);
     return this.freeform.generate(req, onProgress);
   }
 

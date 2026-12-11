@@ -33,9 +33,10 @@ import {
 } from '../../shared/types';
 import { Dodami, type DodamiMood } from './v4/Dodami';
 import { KIND_COLOR_NAME } from './v4/kinds';
-import { ClaudeAuthBox } from './ClaudeAuthBox';
+import { AiAuthBox } from './ClaudeAuthBox';
+import { OllamaBox } from './OllamaBox';
 import { postJson } from '../lib/api';
-import type { ClaudeAuthStatus } from '../../shared/types';
+import type { CliAuthStatus, CliProvider, OllamaStatus } from '../../shared/types';
 
 const TONE: Record<DirectionStatus, 'success' | 'warning' | 'error'> = {
   on_track: 'success',
@@ -446,25 +447,50 @@ export function NodeEditModal(props: {
   );
 }
 
-// ───────── Claude 계정 관리 / 한도 초과 로그인 모달 ─────────
+// ───────── AI(Claude / Gemini / 로컬 LLM) 계정·서버 관리 / 한도 초과 모달 ─────────
 export function RateLimitModal(props: {
+  provider?: CliProvider;
   kind: 'rate_limit' | 'auth' | 'switch';
   message?: string;
   onResumed: (email?: string) => void;
   onClose: () => void;
 }) {
+  const provider: CliProvider = props.provider ?? 'claude';
+  const isOllama = provider === 'ollama';
+  const brand =
+    provider === 'agy' ? 'Gemini (agy)' : provider === 'gemini' ? 'Gemini' : isOllama ? '로컬 LLM (Ollama)' : 'Claude';
+  const resetEndpoint =
+    provider === 'agy'
+      ? '/api/agy/reset'
+      : provider === 'gemini'
+        ? '/api/gemini/reset'
+        : isOllama
+          ? '/api/ollama/reset'
+          : '/api/claude/reset';
+
   const [checking, setChecking] = useState(false);
-  const [status, setStatus] = useState<ClaudeAuthStatus | null>(null);
+  const [status, setStatus] = useState<CliAuthStatus | null>(null);
+  const [ollamaStatus, setOllamaStatus] = useState<OllamaStatus | null>(null);
   const [err, setErr] = useState('');
 
-  const confirmAndResume = async (override?: ClaudeAuthStatus) => {
+  const confirmAndResume = async (override?: CliAuthStatus) => {
     setChecking(true);
     setErr('');
     try {
-      const r = await postJson<{ ok: true } & ClaudeAuthStatus>('/api/claude/reset', {});
+      if (isOllama) {
+        await postJson('/api/ollama/start', {});
+        const r = await postJson<{ ok: true } & OllamaStatus>('/api/ollama/reset', {});
+        if (!r.running) {
+          setErr('아직 Ollama 로컬 서버가 실행되지 않았습니다. 위에서 [Ollama 켜기]를 누른 뒤 다시 시도해 주세요.');
+          return;
+        }
+        props.onResumed();
+        return;
+      }
+      const r = await postJson<{ ok: true } & CliAuthStatus>(resetEndpoint, {});
       const loggedIn = override?.loggedIn ?? r.loggedIn;
       if (!loggedIn) {
-        setErr('아직 Claude 로그인이 확인되지 않았습니다. 위에서 다른 계정 로그인을 마친 뒤 다시 눌러 주세요.');
+        setErr(`아직 ${brand} 로그인이 확인되지 않았습니다. 위에서 로그인을 마친 뒤 다시 눌러 주세요.`);
         return;
       }
       props.onResumed(override?.email ?? r.email);
@@ -475,15 +501,17 @@ export function RateLimitModal(props: {
     }
   };
 
-  const title =
-    props.kind === 'switch'
-      ? 'Claude 계정 관리'
+  const title = isOllama
+    ? '로컬 LLM (Ollama) 상태 및 모델 관리'
+    : props.kind === 'switch'
+      ? `${brand} 계정 관리`
       : props.kind === 'auth'
-        ? 'Claude 로그인이 필요합니다'
-        : 'Claude 사용 한도에 걸렸습니다';
-  const subtitle =
-    props.kind === 'switch'
-      ? '이 화면에서 바로 Claude 계정을 확인하거나 다른 계정으로 로그인할 수 있습니다.'
+        ? `${brand} 로그인이 필요합니다`
+        : `${brand} 사용 한도에 걸렸습니다`;
+  const subtitle = isOllama
+    ? '내 PC에서 실행 중인 Ollama 서버 상태와 설치된 모델을 확인하고 세션을 새로고침할 수 있습니다.'
+    : props.kind === 'switch'
+      ? `이 화면에서 바로 ${brand} 계정을 확인하거나 다른 계정으로 로그인할 수 있습니다.`
       : '자동 갱신 간격을 늘리지 않고 잠시 멈췄습니다. 여기서 바로 다른 계정으로 로그인한 뒤 이어서 진행하세요.';
 
   return (
@@ -499,9 +527,23 @@ export function RateLimitModal(props: {
           <Spacer />
           <Button
             variant="primary"
-            label={checking ? '연결 확인 중…' : props.kind === 'switch' ? '이 계정으로 적용 · 재개' : '로그인 완료 · 이어서 진행'}
+            label={
+              checking
+                ? '연결 확인 중…'
+                : isOllama
+                  ? '세션 새로고침 · 이어서 진행'
+                  : props.kind === 'switch'
+                    ? '이 계정으로 적용 · 재개'
+                    : '로그인 완료 · 이어서 진행'
+            }
             isLoading={checking}
-            isDisabled={status ? !status.loggedIn || status.loginState === 'pending' : false}
+            isDisabled={
+              isOllama
+                ? !!ollamaStatus?.pulling
+                : status
+                  ? !status.loggedIn || status.loginState === 'pending'
+                  : false
+            }
             onClick={() => void confirmAndResume()}
           />
         </>
@@ -510,18 +552,23 @@ export function RateLimitModal(props: {
       {props.message && (
         <Banner
           status="warning"
-          title={props.kind === 'auth' ? '인증이 필요합니다' : '현재 계정 사용 한도 초과'}
+          title={isOllama ? '로컬 LLM 연결 확인 필요' : props.kind === 'auth' ? '인증이 필요합니다' : '현재 계정 사용 한도 초과'}
           description={props.message}
           collapsible={false}
         />
       )}
-      <ClaudeAuthBox
-        onStatus={setStatus}
-        onLoginComplete={(next) => {
-          setStatus(next);
-          setErr('');
-        }}
-      />
+      {isOllama ? (
+        <OllamaBox onStatus={setOllamaStatus} />
+      ) : (
+        <AiAuthBox
+          provider={provider}
+          onStatus={setStatus}
+          onLoginComplete={(next) => {
+            setStatus(next);
+            setErr('');
+          }}
+        />
+      )}
       {err && <Banner status="error" title="확인하지 못했습니다" description={err} collapsible={false} />}
     </Modal>
   );
